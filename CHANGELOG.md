@@ -1,0 +1,16 @@
+# Changelog
+
+## [Unreleased]
+
+## [0.1.0] — 2026-11-26
+### Added
+- Monorepo (pnpm workspaces): `apps/api` (NestJS 11, Prisma 6, PostgreSQL) and `apps/web` (Next.js 15).
+- Workspace registration, email/password sign-in, JWT access tokens, membership guard.
+- Projects: create and list, unique key per workspace.
+- Issues: create, list with status filter, view, update; per-project sequential numbers; assignee validated against the workspace.
+- Health endpoint with database check.
+- Web pages: sign in / create workspace, projects, project issues, status change, sign out.
+- Documentation set: PRD, architecture, ERD, ADRs 0001–0006, feature matrix, task plan, known issues.
+
+### Known gaps
+See `docs/KNOWN_ISSUES.md`.
