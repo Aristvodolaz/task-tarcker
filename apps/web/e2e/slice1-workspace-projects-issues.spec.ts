@@ -1,4 +1,5 @@
-import { expect, test, type ConsoleMessage, type Page, type Response } from '@playwright/test';
+import { expect, test } from '@playwright/test';
+import { watch } from './helpers';
 
 // Slice 1 journey: create workspace -> project -> issue -> change status -> sign out -> sign in.
 // Fails on any console error or any failed/4xx/5xx API response, so silent breakage is caught.
@@ -7,25 +8,6 @@ const unique = Date.now().toString(36);
 const email = `owner-${unique}@example.test`;
 const password = 'correct-horse-battery';
 const workspace = `Acme ${unique}`;
-
-function watch(page: Page) {
-  const problems: string[] = [];
-  page.on('console', (msg: ConsoleMessage) => {
-    if (msg.type() === 'error') problems.push(`console: ${msg.text()}`);
-  });
-  page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`));
-  page.on('requestfailed', (req) => {
-    // Next.js prefetches RSC payloads; client-side navigation cancels them. That is not a failure.
-    const cancelledPrefetch = req.url().includes('_rsc=') && req.failure()?.errorText === 'net::ERR_ABORTED';
-    if (!cancelledPrefetch) problems.push(`requestfailed: ${req.url()} ${req.failure()?.errorText}`);
-  });
-  page.on('response', (res: Response) => {
-    if (res.url().includes('localhost:3001') && res.status() >= 400) {
-      problems.push(`http ${res.status()}: ${res.request().method()} ${res.url()}`);
-    }
-  });
-  return problems;
-}
 
 test.describe.configure({ mode: 'serial' });
 

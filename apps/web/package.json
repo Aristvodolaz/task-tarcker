@@ -9,7 +9,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "playwright test",
-    "e2e": "pnpm --dir ../api build && playwright test"
+    "e2e": "pnpm --dir ../api build && pnpm build && playwright test"
   },
   "dependencies": {
     "@hookform/resolvers": "5.2.2",
