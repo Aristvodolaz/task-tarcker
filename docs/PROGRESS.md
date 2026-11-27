@@ -8,6 +8,12 @@
   - API typecheck and production build pass.
   - Web typecheck and `next build` pass.
   - Playwright E2E: 4/4 pass (journey + wrong-password, on desktop 1280×800 and mobile 375×812).
+## 2026-11-27 — Phase 2, часть 2 (завершение)
+- Добавлено: смена роли и удаление участника (ADR-0008), ограничение создания проекта для MEMBER, комментарии к задаче, журнал активности задачи, страница задачи `/issues/[id]`.
+- Проверено: API 35/35 (`pnpm --filter @komus/api test`); Playwright 8/8 (phase1, phase2, phase2b; desktop и mobile); типы и сборка веба проходят.
+- Не сделано: T2.5 (сброс пароля, подтверждение e-mail) — заблокировано почтовым провайдером.
+- Миграции: `phase2_invitations`, `phase2_comments_activity`.
+
 ## 2026-11-27 — Phase 2 (collaboration core, part 1)
 - Added: members list, invitations by one-time link (ADR-0007), OWNER/ADMIN gate on invite actions, assignee picker on issues, members page, invite-accept page.
 - Verified: API integration tests 22/22 (`pnpm --filter @komus/api test`); Playwright 6/6 (phase1 + phase2 journeys, desktop and mobile); web typecheck and build pass.

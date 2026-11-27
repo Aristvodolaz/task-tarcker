@@ -16,7 +16,7 @@
 
 ## Next steps (in order)
 1. Phase 1 close-out: T1.8 verify Docker Compose on a machine with Docker; T1.9 CI.
-2. Phase 2 remainder: role gates on project/issue actions, role change and removal (T2.2b), comments (T2.3), activity history (T2.4), password reset (T2.5, needs mail provider).
+2. Phase 2: сделано, кроме T2.5 (сброс пароля, нужен почтовый провайдер). Следующий этап — Phase 3 (виды и UX), см. docs/TASKS.md.
 3. Security items in KNOWN_ISSUES (cookie session, rate limits) before any real data.
 
 ## Watch out for

@@ -14,7 +14,9 @@
 
 ## Correctness (open)
 - `issues.service.create` checks the project before the transaction; a project deleted in between would fail with a database error rather than 404. No project delete exists yet, so this cannot occur today.
-- Role is enforced only for invitation actions (ADR-0007). Every member can still create projects and issues, change any issue, and assign anyone. Role changes and member removal do not exist yet.
+- Роли проверяются на приглашениях (ADR-0007), создании проекта, смене роли и удалении участника (ADR-0008). Любой участник может создавать и менять задачи и назначать исполнителей — это принятое правило, а не пробел.
+- **Наблюдение:** браузер помечает ответ `DELETE /api/members/:id` как `ERR_ABORTED`, хотя сервер вернул 204 и интерфейс обновился. Причина не выяснена. Тест ждёт ответ и проверяет 204; фильтр в `e2e/helpers.ts` исключает такой обрыв только для DELETE. Расследовать при следующем изменении сетевого слоя.
+- UI на английском языке (как во всём интерфейсе). Документы — на русском в новых разделах; старые документы частично на английском.
 - Invitation links are bearer credentials. A forwarded link can be used by whoever receives it, until it is accepted or expires. Pending invitations cannot be revoked yet.
 - No rate limit on invitation acceptance (password check on existing accounts).
 - Issue updates are not recorded in any history table.

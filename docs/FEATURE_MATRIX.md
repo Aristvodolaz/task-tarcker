@@ -20,11 +20,14 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 13 | Health endpoint with DB check | Verified | API test `health` |
 | 14 | Invitations by one-time link (7-day expiry, hashed token, single use) | Verified | API `invitations` tests (hash-only storage, expiry, single use, existing account password, duplicate member); Playwright phase2 |
 | 14a | Role enforcement on invite and invitation list (OWNER/ADMIN) | Verified (API + UI) | API test `lets only OWNER and ADMIN invite or list invitations`; members page hides invite form for MEMBER |
-| 14b | Role enforcement for project and issue actions | Not started | Any member can still create and edit anything in the workspace |
-| 14c | Changing a member's role or removing a member | Not started | — |
+| 14b | Ограничение ролей: создание проекта только OWNER/ADMIN | Проверено | API `roles-comments-activity`: участник получает 403, администратор 201; Playwright phase2b |
+| 14c | Смена роли и удаление участника по правилам ролей | Проверено | API: OWNER меняет роли и удаляет; ADMIN не трогает ADMIN/OWNER; нельзя менять себя; удалённый получает 401 и теряет назначения |
 | 14d | Sending invitation emails | Blocked | No mail provider or sending domain configured (ADR-0007) |
 | 15 | Password reset / email verification | Not started | Needs mail provider |
-| 16 | Comments, activity history | Not started | — |
+| 16 | Комментарии к задаче (добавить, список по порядку) | Проверено | API `roles-comments-activity` (порядок, пустой текст 400, чужой тенант 404); Playwright phase2b |
+| 16a | Журнал активности задачи (создание и реальные изменения полей) | Проверено | API: без пустых записей, `changes = {status: {from, to}}`, чужой тенант 404; Playwright phase2b |
+| 16b | Редактирование и удаление комментариев | Не начато | Осознанно не делаем: журнал должен оставаться неизменяемым (ADR-0008) |
+| 16c | Сброс пароля и подтверждение e-mail (T2.5) | Заблокировано | Нужен почтовый провайдер и домен отправки |
 | 17 | Notifications (BullMQ/Redis) | Not started | Needs Redis |
 | 18 | Attachments (MinIO / S3) | Not started | Needs object storage |
 | 19 | Kanban board with drag and drop | Not started | dnd-kit not yet added |

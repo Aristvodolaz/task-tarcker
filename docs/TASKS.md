@@ -24,10 +24,10 @@ Each slice ends with working, tested software. Dependencies are listed; acceptan
 ## Phase 2 — Collaboration core
 - [x] T2.1 Member list endpoint and assignee picker in UI — *acceptance: ✔ API `members`, ✔ Playwright phase2*
 - [x] T2.2 Invitations by one-time link; OWNER/ADMIN gate on invite actions — *acceptance: ✔ API `invitations`, ✔ Playwright phase2. Email delivery blocked on a mail provider (ADR-0007)*
-- [ ] T2.2b Role gates on project/issue actions, change role, remove member — *open*
-- [ ] T2.3 Comments on issues with tenant checks — *deps: T1.6*
-- [ ] T2.4 Activity history (append-only audit table) — *deps: T1.6*
-- [ ] T2.5 Password reset and email verification — *deps: T2.2*
+- [x] T2.2b Ограничение ролей на создание проекта, смена роли, удаление участника — *приёмка: ✔ API `roles-comments-activity`, ✔ Playwright phase2b (ADR-0008)*
+- [x] T2.3 Комментарии к задаче с проверкой тенанта — *приёмка: ✔ API, ✔ Playwright phase2b*
+- [x] T2.4 Журнал активности задачи (только добавление) — *приёмка: ✔ API, ✔ Playwright phase2b*
+- [ ] T2.5 Сброс пароля и подтверждение e-mail — *заблокировано: нужен почтовый провайдер*
 
 ## Phase 3 — Views and UX
 - [ ] T3.1 Adopt Radix/shadcn primitives; keyboard navigation; a11y audit (axe) — *deps: ADR-0006 revision*
