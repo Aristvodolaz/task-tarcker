@@ -39,6 +39,8 @@ model Tenant {
   projects    Project[]
   issues      Issue[]
   invitations Invitation[]
+  comments    Comment[]
+  activities  Activity[]
 }
 
 // Only the SHA-256 of the invite token is stored; the raw token is shown once to the inviter.
@@ -70,6 +72,8 @@ model User {
   createdIssues Issue[] @relation("IssueCreator")
   assignedIssues Issue[] @relation("IssueAssignee")
   invitationsSent Invitation[] @relation("InvitationCreator")
+  comments        Comment[]    @relation("CommentAuthor")
+  activities      Activity[]   @relation("ActivityActor")
 }
 
 model Membership {
@@ -120,6 +124,46 @@ model Issue {
   creator  User     @relation("IssueCreator", fields: [creatorId], references: [id])
   assignee User?    @relation("IssueAssignee", fields: [assigneeId], references: [id])
 
+  comments   Comment[]
+  activities Activity[]
+
   @@unique([projectId, number])
   @@index([tenantId, projectId, status])
+}
+
+model Comment {
+  id        String   @id @default(uuid()) @db.Uuid
+  tenantId  String   @db.Uuid
+  issueId   String   @db.Uuid
+  authorId  String   @db.Uuid
+  body      String
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author User   @relation("CommentAuthor", fields: [authorId], references: [id])
+
+  @@index([tenantId, issueId, createdAt])
+}
+
+enum ActivityKind {
+  CREATED
+  UPDATED
+}
+
+// Append-only audit trail. `changes` maps field -> { from, to } for UPDATED.
+model Activity {
+  id        String       @id @default(uuid()) @db.Uuid
+  tenantId  String       @db.Uuid
+  issueId   String       @db.Uuid
+  actorId   String       @db.Uuid
+  kind      ActivityKind
+  changes   Json         @default("{}")
+  createdAt DateTime     @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  issue  Issue  @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actor  User   @relation("ActivityActor", fields: [actorId], references: [id])
+
+  @@index([tenantId, issueId, createdAt])
 }

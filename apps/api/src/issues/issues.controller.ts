@@ -13,7 +13,12 @@ import { AuthGuard } from '../auth/auth.guard';
 import { AuthUser } from '../auth/auth-user';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { parseBody } from '../common/zod-body';
-import { createIssueSchema, listIssuesQuerySchema, updateIssueSchema } from './issues.dto';
+import {
+  createCommentSchema,
+  createIssueSchema,
+  listIssuesQuerySchema,
+  updateIssueSchema,
+} from './issues.dto';
 import { IssuesService } from './issues.service';
 
 @Controller()
@@ -56,6 +61,26 @@ export class IssuesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Body() body: unknown,
   ) {
-    return this.issues.update(user.tenantId, id, parseBody(updateIssueSchema, body));
+    return this.issues.update(user.tenantId, user.userId, id, parseBody(updateIssueSchema, body));
+  }
+
+  @Get('issues/:id/comments')
+  listComments(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.issues.listComments(user.tenantId, id);
+  }
+
+  @Post('issues/:id/comments')
+  addComment(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: unknown,
+  ) {
+    const { body: text } = parseBody(createCommentSchema, body);
+    return this.issues.addComment(user.tenantId, user.userId, id, text);
+  }
+
+  @Get('issues/:id/activity')
+  listActivity(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.issues.listActivity(user.tenantId, id);
   }
 }

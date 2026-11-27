@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@n
 import { AuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../auth/current-user.decorator';
 import { AuthUser } from '../auth/auth-user';
+import { requireRole } from '../common/require-role';
 import { parseBody } from '../common/zod-body';
 import { createProjectSchema } from './projects.dto';
 import { ProjectsService } from './projects.service';
@@ -18,6 +19,7 @@ export class ProjectsController {
 
   @Post()
   create(@CurrentUser() user: AuthUser, @Body() body: unknown) {
+    requireRole(user, ['OWNER', 'ADMIN']);
     return this.projects.create(user.tenantId, parseBody(createProjectSchema, body));
   }
 

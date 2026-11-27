@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
-import { IssueStatus } from '@prisma/client';
+import { IssueStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateIssueInput, UpdateIssueInput } from './issues.dto';
 
@@ -16,6 +16,8 @@ const issueSelect = {
   createdAt: true,
   updatedAt: true,
 } as const;
+
+type IssueRow = Prisma.IssueGetPayload<{ select: typeof issueSelect }>;
 
 @Injectable()
 export class IssuesService {
@@ -40,8 +42,8 @@ export class IssuesService {
     });
   }
 
-  // The issue number is allocated inside the same transaction that creates the row, so
-  // concurrent creates in one project cannot collide on (projectId, number).
+  // The issue number and the CREATED activity are written in the same transaction as the row,
+  // so concurrent creates cannot collide on (projectId, number) and no issue lacks history.
   async create(tenantId: string, creatorId: string, projectId: string, input: CreateIssueInput) {
     await this.assertProject(tenantId, projectId);
     await this.assertAssignable(tenantId, input.assigneeId);
@@ -51,7 +53,7 @@ export class IssuesService {
         data: { nextNumber: { increment: 1 } },
         select: { nextNumber: true },
       });
-      return tx.issue.create({
+      const issue = await tx.issue.create({
         data: {
           tenantId,
           projectId,
@@ -65,10 +67,14 @@ export class IssuesService {
         },
         select: issueSelect,
       });
+      await tx.activity.create({
+        data: { tenantId, issueId: issue.id, actorId: creatorId, kind: 'CREATED' },
+      });
+      return issue;
     });
   }
 
-  async get(tenantId: string, issueId: string) {
+  async get(tenantId: string, issueId: string): Promise<IssueRow> {
     const issue = await this.prisma.issue.findFirst({
       where: { id: issueId, tenantId },
       select: issueSelect,
@@ -77,13 +83,57 @@ export class IssuesService {
     return issue;
   }
 
-  async update(tenantId: string, issueId: string, input: UpdateIssueInput) {
-    await this.get(tenantId, issueId);
+  // Records only fields whose value really changed; a no-op update writes no activity.
+  async update(tenantId: string, actorId: string, issueId: string, input: UpdateIssueInput) {
+    const before = await this.get(tenantId, issueId);
     await this.assertAssignable(tenantId, input.assigneeId);
-    return this.prisma.issue.update({
-      where: { id: issueId },
-      data: input,
-      select: issueSelect,
+
+    const changes: Record<string, { from: unknown; to: unknown }> = {};
+    for (const key of Object.keys(input) as (keyof UpdateIssueInput)[]) {
+      if (input[key] !== undefined && input[key] !== before[key]) {
+        changes[key] = { from: before[key], to: input[key] };
+      }
+    }
+    if (Object.keys(changes).length === 0) return before;
+
+    return this.prisma.$transaction(async (tx) => {
+      const issue = await tx.issue.update({ where: { id: issueId }, data: input, select: issueSelect });
+      await tx.activity.create({
+        data: {
+          tenantId,
+          issueId,
+          actorId,
+          kind: 'UPDATED',
+          changes: changes as Prisma.InputJsonObject,
+        },
+      });
+      return issue;
+    });
+  }
+
+  async listComments(tenantId: string, issueId: string) {
+    await this.get(tenantId, issueId);
+    return this.prisma.comment.findMany({
+      where: { tenantId, issueId },
+      orderBy: { createdAt: 'asc' },
+      select: commentSelect,
+    });
+  }
+
+  async addComment(tenantId: string, authorId: string, issueId: string, body: string) {
+    await this.get(tenantId, issueId);
+    return this.prisma.comment.create({
+      data: { tenantId, issueId, authorId, body },
+      select: commentSelect,
+    });
+  }
+
+  async listActivity(tenantId: string, issueId: string) {
+    await this.get(tenantId, issueId);
+    return this.prisma.activity.findMany({
+      where: { tenantId, issueId },
+      orderBy: { createdAt: 'asc' },
+      select: { id: true, kind: true, changes: true, createdAt: true, actor: { select: { name: true } } },
     });
   }
 
@@ -95,3 +145,10 @@ export class IssuesService {
     if (!project) throw new NotFoundException('Project not found');
   }
 }
+
+const commentSelect = {
+  id: true,
+  body: true,
+  createdAt: true,
+  author: { select: { id: true, name: true } },
+} as const;
