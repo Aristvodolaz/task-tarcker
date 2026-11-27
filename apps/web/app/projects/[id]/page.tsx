@@ -156,7 +156,11 @@ function ProjectView({ projectId }: { projectId: string }) {
                   <td className="py-2 font-mono text-xs text-[var(--color-text-muted)]">
                     {project.data?.key}-{i.number}
                   </td>
-                  <td className="py-2 text-[var(--color-text)]">{i.title}</td>
+                  <td className="py-2">
+                    <Link href={`/issues/${i.id}`} className="text-[var(--color-accent)] hover:underline">
+                      {i.title}
+                    </Link>
+                  </td>
                   <td className="py-2">{i.priority}</td>
                   <td className="py-2">
                     <Select

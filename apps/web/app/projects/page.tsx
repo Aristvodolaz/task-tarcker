@@ -8,6 +8,7 @@ import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
 import { Button, Card, Field, Input } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { useMyRole } from '@/lib/members';
 
 interface Project {
   id: string;
@@ -34,6 +35,7 @@ export default function ProjectsPage() {
 
 function ProjectsView() {
   const qc = useQueryClient();
+  const role = useMyRole();
   const projects = useQuery({ queryKey: ['projects'], queryFn: () => api<Project[]>('/projects') });
   const form = useForm({
     resolver: zodResolver(createSchema),
@@ -77,6 +79,7 @@ function ProjectsView() {
         ) : null}
       </Card>
 
+      {role === 'OWNER' || role === 'ADMIN' ? (
       <Card>
         <h2 className="mb-4 text-base font-semibold text-[var(--color-text)]">New project</h2>
         <form
@@ -100,6 +103,7 @@ function ProjectsView() {
           </p>
         ) : null}
       </Card>
+      ) : null}
     </div>
   );
 }

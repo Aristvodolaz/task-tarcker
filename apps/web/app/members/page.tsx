@@ -8,14 +8,8 @@ import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
 import { Button, Card, Field, Input, Select } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import { useMembers, useMyRole, type Member } from '@/lib/members';
 import { useSession } from '@/lib/session-store';
-
-interface Member {
-  userId: string;
-  name: string;
-  email: string;
-  role: 'OWNER' | 'ADMIN' | 'MEMBER';
-}
 
 interface PendingInvitation {
   id: string;
@@ -41,13 +35,21 @@ export default function MembersPage() {
   );
 }
 
+// Mirrors the server rule (members.service.ts): owner manages non-owners, admin manages members.
+// The server still enforces it; this only decides which controls to show.
+function canManage(actorRole: Member['role'] | undefined, actorId: string | undefined, target: Member) {
+  if (target.userId === actorId) return false;
+  if (actorRole === 'OWNER') return target.role !== 'OWNER';
+  return actorRole === 'ADMIN' && target.role === 'MEMBER';
+}
+
 function MembersView() {
   const qc = useQueryClient();
   const me = useSession((s) => s.user);
+  const myRole = useMyRole();
+  const members = useMembers();
   const [link, setLink] = useState<string | null>(null);
-
-  const members = useQuery({ queryKey: ['members'], queryFn: () => api<Member[]>('/members') });
-  const myRole = members.data?.find((m) => m.userId === me?.id)?.role;
+  const [actionError, setActionError] = useState<string | null>(null);
   const canInvite = myRole === 'OWNER' || myRole === 'ADMIN';
 
   const pending = useQuery({
@@ -71,12 +73,36 @@ function MembersView() {
     },
   });
 
+  const changeRole = useMutation({
+    mutationFn: ({ userId, role }: { userId: string; role: 'ADMIN' | 'MEMBER' }) =>
+      api<Member>(`/members/${userId}`, { method: 'PATCH', body: JSON.stringify({ role }) }),
+    onSuccess: () => {
+      setActionError(null);
+      void qc.invalidateQueries({ queryKey: ['members'] });
+    },
+    onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Could not change role'),
+  });
+
+  const remove = useMutation({
+    mutationFn: (userId: string) => api<null>(`/members/${userId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      setActionError(null);
+      void qc.invalidateQueries({ queryKey: ['members'] });
+    },
+    onError: (e) => setActionError(e instanceof ApiError ? e.message : 'Could not remove member'),
+  });
+
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-xl font-semibold text-[var(--color-text)]">Members</h1>
 
       <Card>
         {members.isPending ? <p className="text-[var(--color-text-muted)]">Loading members…</p> : null}
+        {actionError ? (
+          <p role="alert" className="mb-3 text-sm text-[var(--color-danger)]">
+            {actionError}
+          </p>
+        ) : null}
         {members.data ? (
           <table className="w-full text-left text-sm">
             <thead className="text-[var(--color-text-muted)]">
@@ -84,16 +110,47 @@ function MembersView() {
                 <th className="py-2 font-medium">Name</th>
                 <th className="py-2 font-medium">Email</th>
                 <th className="py-2 font-medium">Role</th>
+                <th className="py-2 font-medium">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
-              {members.data.map((m) => (
-                <tr key={m.userId}>
-                  <td className="py-2 text-[var(--color-text)]">{m.name}</td>
-                  <td className="py-2 break-all">{m.email}</td>
-                  <td className="py-2">{m.role}</td>
-                </tr>
-              ))}
+              {members.data.map((m) => {
+                const manageable = canManage(myRole, me?.id, m);
+                return (
+                  <tr key={m.userId}>
+                    <td className="py-2 text-[var(--color-text)]">{m.name}</td>
+                    <td className="py-2 break-all">{m.email}</td>
+                    <td className="py-2">
+                      {manageable && myRole === 'OWNER' ? (
+                        <Select
+                          aria-label={`Role of ${m.name}`}
+                          value={m.role}
+                          onChange={(e) =>
+                            changeRole.mutate({ userId: m.userId, role: e.target.value as 'ADMIN' | 'MEMBER' })
+                          }
+                        >
+                          <option value="MEMBER">Member</option>
+                          <option value="ADMIN">Admin</option>
+                        </Select>
+                      ) : (
+                        m.role
+                      )}
+                    </td>
+                    <td className="py-2">
+                      {manageable ? (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            if (window.confirm(`Remove ${m.name} from the workspace?`)) remove.mutate(m.userId);
+                          }}
+                        >
+                          Remove
+                        </Button>
+                      ) : null}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         ) : null}
