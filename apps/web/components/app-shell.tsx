@@ -27,6 +27,9 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Link href="/projects" className="font-semibold text-[var(--color-text)]">
             Komus Track
           </Link>
+          <Link href="/members" className="text-sm text-[var(--color-accent)] hover:underline">
+            Members
+          </Link>
           {tenant ? <span className="text-sm text-[var(--color-text-muted)]">{tenant.slug}</span> : null}
         </nav>
         <div className="flex items-center gap-3">

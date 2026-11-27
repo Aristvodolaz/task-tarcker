@@ -26,10 +26,17 @@ interface Issue {
   title: string;
   status: Status;
   priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  assigneeId: string | null;
+}
+
+interface Member {
+  userId: string;
+  name: string;
 }
 
 const createIssueSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(200),
+  assigneeId: z.string(),
 });
 
 export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
@@ -56,15 +63,29 @@ function ProjectView({ projectId }: { projectId: string }) {
       api<Issue[]>(`/projects/${projectId}/issues${filter === 'ALL' ? '' : `?status=${filter}`}`),
   });
 
-  const form = useForm({ resolver: zodResolver(createIssueSchema), defaultValues: { title: '' } });
+  const members = useQuery({ queryKey: ['members'], queryFn: () => api<Member[]>('/members') });
+
+  const form = useForm({
+    resolver: zodResolver(createIssueSchema),
+    defaultValues: { title: '', assigneeId: '' },
+  });
 
   const createIssue = useMutation({
     mutationFn: (v: z.infer<typeof createIssueSchema>) =>
-      api<Issue>(`/projects/${projectId}/issues`, { method: 'POST', body: JSON.stringify(v) }),
+      api<Issue>(`/projects/${projectId}/issues`, {
+        method: 'POST',
+        body: JSON.stringify({ title: v.title, assigneeId: v.assigneeId || null }),
+      }),
     onSuccess: () => {
       form.reset();
       void qc.invalidateQueries({ queryKey: ['issues', projectId] });
     },
+  });
+
+  const setAssignee = useMutation({
+    mutationFn: ({ issueId, assigneeId }: { issueId: string; assigneeId: string | null }) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ assigneeId }) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
   });
 
   const setStatus = useMutation({
@@ -125,6 +146,7 @@ function ProjectView({ projectId }: { projectId: string }) {
                 <th className="py-2 font-medium">Key</th>
                 <th className="py-2 font-medium">Title</th>
                 <th className="py-2 font-medium">Priority</th>
+                <th className="py-2 font-medium">Assignee</th>
                 <th className="py-2 font-medium">Status</th>
               </tr>
             </thead>
@@ -136,6 +158,20 @@ function ProjectView({ projectId }: { projectId: string }) {
                   </td>
                   <td className="py-2 text-[var(--color-text)]">{i.title}</td>
                   <td className="py-2">{i.priority}</td>
+                  <td className="py-2">
+                    <Select
+                      aria-label={`Assignee of ${i.title}`}
+                      value={i.assigneeId ?? ''}
+                      onChange={(e) => setAssignee.mutate({ issueId: i.id, assigneeId: e.target.value || null })}
+                    >
+                      <option value="">Unassigned</option>
+                      {members.data?.map((m) => (
+                        <option key={m.userId} value={m.userId}>
+                          {m.name}
+                        </option>
+                      ))}
+                    </Select>
+                  </td>
                   <td className="py-2">
                     <Select
                       aria-label={`Status of ${i.title}`}
@@ -173,6 +209,16 @@ function ProjectView({ projectId }: { projectId: string }) {
               <Input {...form.register('title')} />
             </Field>
           </div>
+          <Field label="Assignee">
+            <Select {...form.register('assigneeId')}>
+              <option value="">Unassigned</option>
+              {members.data?.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
           <Button type="submit" disabled={createIssue.isPending}>
             Add issue
           </Button>
