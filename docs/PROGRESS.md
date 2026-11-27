@@ -8,5 +8,11 @@
   - API typecheck and production build pass.
   - Web typecheck and `next build` pass.
   - Playwright E2E: 4/4 pass (journey + wrong-password, on desktop 1280×800 and mobile 375×812).
-- Not done in this slice: Docker Compose verification, CI, invitations, roles enforcement, comments, notifications, attachments, board, search, OpenTelemetry, k6, identity integrations (blocked).
+## 2026-11-27 — Phase 2 (collaboration core, part 1)
+- Added: members list, invitations by one-time link (ADR-0007), OWNER/ADMIN gate on invite actions, assignee picker on issues, members page, invite-accept page.
+- Verified: API integration tests 22/22 (`pnpm --filter @komus/api test`); Playwright 6/6 (phase1 + phase2 journeys, desktop and mobile); web typecheck and build pass.
+- Not done in Phase 2: role gates on project/issue actions, role change and member removal, comments (T2.3), activity history (T2.4), password reset and email verification (T2.5).
+- Infrastructure note: `pnpm --filter @komus/web e2e` now rebuilds the web app before running. Earlier runs reused a stale web server, which hid UI changes.
+
+- Not done in this slice (Phase 1): Docker Compose verification, CI, invitations, roles enforcement, comments, notifications, attachments, board, search, OpenTelemetry, k6, identity integrations (blocked).
 - Incidents: a broad `taskkill` on all Node processes was attempted during debugging and was denied by the permission system. Only specific processes were stopped afterwards.

@@ -13,11 +13,16 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 7 | Create and list projects with unique key | Verified | API tests; Playwright |
 | 8 | Create, list, filter, update issues | Verified | API tests `projects and issues`; Playwright status change |
 | 9 | Sequential per-project issue numbers | Verified | API test (parallel creates → 1,2,3) |
-| 10 | Assign issue in UI | Not started | API accepts `assigneeId`; no UI and no member list endpoint |
+| 10 | Assign issue in UI (assignee picker on create and in the table) | Verified | Playwright phase2 (member assigns issue); API `assigneeId` cross-tenant check in slice1 tests |
+| 10a | Member list (`GET /api/members`) and members page | Verified | API `members` tests; Playwright phase2 (member appears in roster) |
 | 11 | Responsive layout 375px and 1280px | Verified (basic) | Playwright runs both viewports; no visual review |
 | 12 | Dark mode | Built | CSS tokens exist; not verified in browser |
 | 13 | Health endpoint with DB check | Verified | API test `health` |
-| 14 | Invitations and role enforcement | Not started | — |
+| 14 | Invitations by one-time link (7-day expiry, hashed token, single use) | Verified | API `invitations` tests (hash-only storage, expiry, single use, existing account password, duplicate member); Playwright phase2 |
+| 14a | Role enforcement on invite and invitation list (OWNER/ADMIN) | Verified (API + UI) | API test `lets only OWNER and ADMIN invite or list invitations`; members page hides invite form for MEMBER |
+| 14b | Role enforcement for project and issue actions | Not started | Any member can still create and edit anything in the workspace |
+| 14c | Changing a member's role or removing a member | Not started | — |
+| 14d | Sending invitation emails | Blocked | No mail provider or sending domain configured (ADR-0007) |
 | 15 | Password reset / email verification | Not started | Needs mail provider |
 | 16 | Comments, activity history | Not started | — |
 | 17 | Notifications (BullMQ/Redis) | Not started | Needs Redis |

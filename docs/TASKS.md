@@ -22,8 +22,9 @@ Each slice ends with working, tested software. Dependencies are listed; acceptan
 - [ ] T1.9 CI pipeline (lint, typecheck, unit, integration, e2e) — *not configured*
 
 ## Phase 2 — Collaboration core
-- [ ] T2.1 Member list endpoint and assignee picker in UI — *deps: T1.4*
-- [ ] T2.2 Invitations by email; roles OWNER/ADMIN/MEMBER enforced on routes — *deps: mail provider decision*
+- [x] T2.1 Member list endpoint and assignee picker in UI — *acceptance: ✔ API `members`, ✔ Playwright phase2*
+- [x] T2.2 Invitations by one-time link; OWNER/ADMIN gate on invite actions — *acceptance: ✔ API `invitations`, ✔ Playwright phase2. Email delivery blocked on a mail provider (ADR-0007)*
+- [ ] T2.2b Role gates on project/issue actions, change role, remove member — *open*
 - [ ] T2.3 Comments on issues with tenant checks — *deps: T1.6*
 - [ ] T2.4 Activity history (append-only audit table) — *deps: T1.6*
 - [ ] T2.5 Password reset and email verification — *deps: T2.2*

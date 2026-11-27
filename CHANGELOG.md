@@ -1,6 +1,11 @@
 # Changelog
 
 ## [Unreleased]
+### Added
+- Members list and members page.
+- Invitations by one-time link (7-day expiry, hashed token), accept page for new and existing accounts (ADR-0007).
+- OWNER/ADMIN required to invite or list invitations.
+- Assignee picker on issue creation and in the issue table.
 
 ## [0.1.0] — 2026-11-26
 ### Added
