@@ -65,7 +65,7 @@ export class AuthService {
     return this.session(user, tenant.id, tenant.slug);
   }
 
-  private async session(user: SessionUser, tenantId: string, tenantSlug: string) {
+  async session(user: SessionUser, tenantId: string, tenantSlug: string) {
     const accessToken = await signAccessToken(
       { sub: user.id, tid: tenantId },
       process.env.JWT_SECRET ?? '',

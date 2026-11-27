@@ -38,6 +38,25 @@ model Tenant {
   memberships Membership[]
   projects    Project[]
   issues      Issue[]
+  invitations Invitation[]
+}
+
+// Only the SHA-256 of the invite token is stored; the raw token is shown once to the inviter.
+model Invitation {
+  id          String         @id @default(uuid()) @db.Uuid
+  tenantId    String         @db.Uuid
+  email       String
+  role        MembershipRole @default(MEMBER)
+  tokenHash   String         @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdById String         @db.Uuid
+  createdAt   DateTime       @default(now())
+
+  tenant  Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  creator User   @relation("InvitationCreator", fields: [createdById], references: [id])
+
+  @@index([tenantId, email])
 }
 
 model User {
@@ -50,6 +69,7 @@ model User {
   memberships Membership[]
   createdIssues Issue[] @relation("IssueCreator")
   assignedIssues Issue[] @relation("IssueAssignee")
+  invitationsSent Invitation[] @relation("InvitationCreator")
 }
 
 model Membership {
