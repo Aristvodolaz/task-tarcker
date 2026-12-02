@@ -308,3 +308,66 @@ describe('редактирование карточки', () => {
     expect(got.body.title).toBe('Задача');
   });
 });
+
+describe('срок задачи', () => {
+  const dayOffset = (days: number) => {
+    const d = new Date(Date.now() + days * 86_400_000);
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Moscow' }).format(d);
+  };
+
+  it('фильтр overdue отдаёт только незакрытые задачи со сроком раньше сегодня', async () => {
+    const owner = await registerWorkspace('Срок', 'owner@due.test');
+    const { projectId } = await makeIssue(owner.accessToken);
+    const create = (title: string, body: object) =>
+      http().post(`/api/projects/${projectId}/issues`).set(auth(owner.accessToken)).send({ title, ...body }).expect(201);
+
+    await create('Вчера открыта', { dueDate: dayOffset(-1) });
+    await create('Вчера закрыта', { dueDate: dayOffset(-1), status: 'DONE' });
+    await create('Сегодня', { dueDate: dayOffset(0) });
+    await create('Завтра', { dueDate: dayOffset(1) });
+    await create('Без срока', {});
+
+    const res = await http()
+      .get(`/api/projects/${projectId}/issues?overdue=true`)
+      .set(auth(owner.accessToken))
+      .expect(200);
+    expect(res.body.map((i: { title: string }) => i.title)).toEqual(['Вчера открыта']);
+    expect(res.body[0]).toMatchObject({ dueDate: dayOffset(-1), isOverdue: true });
+
+    const all = await http().get(`/api/projects/${projectId}/issues`).set(auth(owner.accessToken)).expect(200);
+    expect(all.body.find((i: { title: string }) => i.title === 'Сегодня')).toMatchObject({ isOverdue: false });
+  });
+
+  it('устанавливает и очищает срок, пишет изменение в журнал; некорректная дата отклоняется', async () => {
+    const owner = await registerWorkspace('Срок Б', 'owner@due-b.test');
+    const { issue } = await makeIssue(owner.accessToken);
+
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ dueDate: '2030-03-15' })
+      .expect(200);
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ dueDate: '2030-02-30' })
+      .expect(400);
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ dueDate: null })
+      .expect(200);
+
+    const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
+    expect(got.body.dueDate).toBeNull();
+
+    const activity = await http()
+      .get(`/api/issues/${issue.id}/activity`)
+      .set(auth(owner.accessToken))
+      .expect(200);
+    expect(activity.body.slice(1).map((a: { changes: object }) => a.changes)).toEqual([
+      { dueDate: { from: null, to: '2030-03-15' } },
+      { dueDate: { from: '2030-03-15', to: null } },
+    ]);
+  });
+});

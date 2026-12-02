@@ -32,8 +32,8 @@ export class IssuesController {
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Query() query: unknown,
   ) {
-    const { status } = parseBody(listIssuesQuerySchema, query);
-    return this.issues.list(user.tenantId, projectId, status);
+    const { status, overdue } = parseBody(listIssuesQuerySchema, query);
+    return this.issues.list(user.tenantId, projectId, { status, overdue: overdue === 'true' });
   }
 
   @Post('projects/:projectId/issues')

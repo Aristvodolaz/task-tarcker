@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { IssueStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateIssueInput, UpdateIssueInput } from './issues.dto';
+import { dayOf, isOverdue, zonedToday } from './due-date';
 
 const issueSelect = {
   id: true,
@@ -11,6 +12,7 @@ const issueSelect = {
   status: true,
   priority: true,
   assigneeId: true,
+  dueDate: true,
   creatorId: true,
   projectId: true,
   createdAt: true,
@@ -18,6 +20,16 @@ const issueSelect = {
 } as const;
 
 type IssueRow = Prisma.IssueGetPayload<{ select: typeof issueSelect }>;
+
+// Ответ API: срок как YYYY-MM-DD, признак просрочки вычислен на сервере в поясе бизнеса.
+type IssueView = Omit<IssueRow, 'dueDate'> & { dueDate: string | null; isOverdue: boolean };
+
+function present(row: IssueRow, today: Date): IssueView {
+  return { ...row, dueDate: dayOf(row.dueDate), isOverdue: isOverdue(row.dueDate, row.status, today) };
+}
+
+// Срок приходит как YYYY-MM-DD (уже проверен DTO); полночь UTC — то, что хранит колонка @db.Date.
+const toDay = (day: string | null) => (day ? new Date(`${day}T00:00:00.000Z`) : null);
 
 @Injectable()
 export class IssuesService {
@@ -33,13 +45,21 @@ export class IssuesService {
     if (!member) throw new BadRequestException('Assignee is not a member of this workspace');
   }
 
-  async list(tenantId: string, projectId: string, status?: IssueStatus) {
+  // Просрочка: срок раньше сегодняшней даты в поясе бизнеса и задача не закрыта. Срок «сегодня» не просрочен.
+  async list(tenantId: string, projectId: string, filter: { status?: IssueStatus; overdue?: boolean } = {}) {
     await this.assertProject(tenantId, projectId);
-    return this.prisma.issue.findMany({
-      where: { tenantId, projectId, ...(status ? { status } : {}) },
+    const today = zonedToday(new Date());
+    const rows = await this.prisma.issue.findMany({
+      where: {
+        tenantId,
+        projectId,
+        ...(filter.status ? { status: filter.status } : {}),
+        ...(filter.overdue ? { dueDate: { lt: today }, status: { not: 'DONE' } } : {}),
+      },
       orderBy: { number: 'asc' },
       select: issueSelect,
     });
+    return rows.map((r) => present(r, today));
   }
 
   // The issue number and the CREATED activity are written in the same transaction as the row,
@@ -64,40 +84,45 @@ export class IssuesService {
           status: input.status,
           priority: input.priority,
           assigneeId: input.assigneeId ?? null,
+          dueDate: toDay(input.dueDate ?? null),
         },
         select: issueSelect,
       });
       await tx.activity.create({
         data: { tenantId, issueId: issue.id, actorId: creatorId, kind: 'CREATED' },
       });
-      return issue;
+      return present(issue, zonedToday(new Date()));
     });
   }
 
-  async get(tenantId: string, issueId: string): Promise<IssueRow> {
+  async get(tenantId: string, issueId: string): Promise<IssueView> {
     const issue = await this.prisma.issue.findFirst({
       where: { id: issueId, tenantId },
       select: issueSelect,
     });
     if (!issue) throw new NotFoundException('Issue not found');
-    return issue;
+    return present(issue, zonedToday(new Date()));
   }
 
   // Records only fields whose value really changed; a no-op update writes no activity.
+  // Сравнение идёт в представлении API (срок как YYYY-MM-DD), поэтому before и input совместимы.
   async update(tenantId: string, actorId: string, issueId: string, input: UpdateIssueInput) {
     const before = await this.get(tenantId, issueId);
     await this.assertAssignable(tenantId, input.assigneeId);
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
     for (const key of Object.keys(input) as (keyof UpdateIssueInput)[]) {
-      if (input[key] !== undefined && input[key] !== before[key]) {
-        changes[key] = { from: before[key], to: input[key] };
+      if (input[key] !== undefined && input[key] !== before[key as keyof IssueView]) {
+        changes[key] = { from: before[key as keyof IssueView], to: input[key] };
       }
     }
     if (Object.keys(changes).length === 0) return before;
 
+    const { dueDate, ...rest } = input;
+    const data = { ...rest, ...(dueDate !== undefined ? { dueDate: toDay(dueDate) } : {}) };
+
     return this.prisma.$transaction(async (tx) => {
-      const issue = await tx.issue.update({ where: { id: issueId }, data: input, select: issueSelect });
+      const issue = await tx.issue.update({ where: { id: issueId }, data, select: issueSelect });
       await tx.activity.create({
         data: {
           tenantId,
@@ -107,7 +132,7 @@ export class IssuesService {
           changes: changes as Prisma.InputJsonObject,
         },
       });
-      return issue;
+      return present(issue, zonedToday(new Date()));
     });
   }
 

@@ -18,6 +18,7 @@ import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
 import {
   ArrowLeftIcon,
+  Badge,
   Button,
   Card,
   Field,
@@ -28,7 +29,7 @@ import {
   SortIcon,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
+import { formatDay, Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
 interface Project {
@@ -58,6 +59,7 @@ function ProjectView({ projectId }: { projectId: string }) {
   const [filter, setFilter] = useState<'ALL' | Status>('ALL');
   const [sorting, setSorting] = useState<SortingState>([{ id: 'number', desc: false }]);
   const [search, setSearch] = useState('');
+  const [overdueOnly, setOverdueOnly] = useState(false);
 
   const project = useQuery({
     queryKey: ['project', projectId],
@@ -65,9 +67,14 @@ function ProjectView({ projectId }: { projectId: string }) {
   });
 
   const issues = useQuery({
-    queryKey: ['issues', projectId, filter],
-    queryFn: () =>
-      api<Issue[]>(`/projects/${projectId}/issues${filter === 'ALL' ? '' : `?status=${filter}`}`),
+    queryKey: ['issues', projectId, filter, overdueOnly],
+    queryFn: () => {
+      const params = new URLSearchParams();
+      if (filter !== 'ALL') params.set('status', filter);
+      if (overdueOnly) params.set('overdue', 'true');
+      const qs = params.toString();
+      return api<Issue[]>(`/projects/${projectId}/issues${qs ? `?${qs}` : ''}`);
+    },
   });
 
   const members = useMembers();
@@ -103,6 +110,15 @@ function ProjectView({ projectId }: { projectId: string }) {
         ),
       }),
       col.accessor('priority', { header: 'Приоритет', cell: (c) => <PriorityLabel priority={c.getValue()} /> }),
+      col.accessor('dueDate', {
+        header: 'Срок',
+        cell: (c) => (
+          <span className="flex flex-wrap items-center gap-2">
+            <span className="whitespace-nowrap">{formatDay(c.getValue())}</span>
+            {c.row.original.isOverdue ? <Badge tone="danger">Просрочено</Badge> : null}
+          </span>
+        ),
+      }),
       col.accessor('assigneeId', {
         header: 'Исполнитель',
         enableSorting: false,
@@ -280,6 +296,15 @@ function ProjectView({ projectId }: { projectId: string }) {
             ))}
           </Select>
         </Field>
+        <label className="flex h-10 items-center gap-2 text-sm text-[var(--color-text)]">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[var(--color-accent)]"
+            checked={overdueOnly}
+            onChange={(e) => setOverdueOnly(e.target.checked)}
+          />
+          Только просроченные
+        </label>
       </div>
 
       <Card className="overflow-hidden p-0">

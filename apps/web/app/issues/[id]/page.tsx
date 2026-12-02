@@ -27,6 +27,7 @@ import {
   Priority,
   Status,
   STATUS_LABEL,
+  formatDay,
 } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
@@ -41,6 +42,7 @@ const FIELD_LABEL: Record<string, string> = {
   status: 'Статус',
   priority: 'Приоритет',
   assigneeId: 'Исполнитель',
+  dueDate: 'Срок',
 };
 
 interface Comment {
@@ -64,6 +66,8 @@ const editSchema = z.object({
   title: z.string().trim().min(1, 'Название не может быть пустым').max(200, 'Не более 200 символов'),
   description: z.string().max(20000, 'Не более 20000 символов'),
   priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']),
+  // Пустая строка из поля даты означает «без срока»; сервер проверяет формат.
+  dueDate: z.string().refine((v) => v === '' || /^\d{4}-\d{2}-\d{2}$/.test(v), 'Некорректная дата'),
 });
 type EditValues = z.infer<typeof editSchema>;
 
@@ -102,12 +106,15 @@ function IssueView({ issueId }: { issueId: string }) {
   const [editing, setEditing] = useState(false);
   const edit = useForm<EditValues>({
     resolver: zodResolver(editSchema),
-    defaultValues: { title: '', description: '', priority: 'MEDIUM' },
+    defaultValues: { title: '', description: '', priority: 'MEDIUM', dueDate: '' },
   });
 
   const save = useMutation({
-    mutationFn: (v: EditValues) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify(v) }),
+    mutationFn: ({ dueDate, ...rest }: EditValues) =>
+      api<Issue>(`/issues/${issueId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...rest, dueDate: dueDate === '' ? null : dueDate }),
+      }),
     onSuccess: () => {
       setEditing(false);
       void qc.invalidateQueries({ queryKey: ['issue', issueId] });
@@ -117,7 +124,12 @@ function IssueView({ issueId }: { issueId: string }) {
 
   const startEditing = () => {
     if (!issue.data) return;
-    edit.reset({ title: issue.data.title, description: issue.data.description, priority: issue.data.priority });
+    edit.reset({
+      title: issue.data.title,
+      description: issue.data.description,
+      priority: issue.data.priority,
+      dueDate: issue.data.dueDate ?? '',
+    });
     save.reset();
     setEditing(true);
   };
@@ -153,6 +165,7 @@ function IssueView({ issueId }: { issueId: string }) {
   const describe = (field: string, value: unknown) => {
     if (field === 'status') return STATUS_LABEL[value as Status] ?? String(value);
     if (field === 'priority') return PRIORITY_LABEL[value as Priority] ?? '—';
+    if (field === 'dueDate') return formatDay(value as string | null);
     if (field === 'assigneeId') return nameOf(value as string | null);
     return value === '' || value === null || value === undefined ? '—' : String(value);
   };
@@ -219,6 +232,9 @@ function IssueView({ issueId }: { issueId: string }) {
                       </option>
                     ))}
                   </Select>
+                </Field>
+                <Field label="Срок" error={edit.formState.errors.dueDate?.message}>
+                  <Input type="date" {...edit.register('dueDate')} />
                 </Field>
                 {save.isError ? (
                   <p role="alert" className="text-sm text-[var(--color-danger)]">
@@ -345,6 +361,13 @@ function IssueView({ issueId }: { issueId: string }) {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[var(--color-text-2)]">Приоритет</span>
                 <PriorityLabel priority={issue.data.priority} />
+              </div>
+              <div className="flex items-center justify-between gap-2 text-sm">
+                <span className="text-[var(--color-text-2)]">Срок</span>
+                <span className="flex flex-wrap items-center justify-end gap-2">
+                  <span className="text-[var(--color-text)]">{formatDay(issue.data.dueDate)}</span>
+                  {issue.data.isOverdue ? <Badge tone="danger">Просрочено</Badge> : null}
+                </span>
               </div>
               <div className="flex items-center justify-between text-sm">
                 <span className="text-[var(--color-text-2)]">Статус</span>

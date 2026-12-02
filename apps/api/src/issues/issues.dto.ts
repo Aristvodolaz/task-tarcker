@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import { isValidDay } from './due-date';
+
+// YYYY-MM-DD; null clears the due date.
+const dueDate = z.string().refine(isValidDay, 'Некорректная дата').nullable();
 
 const status = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);
@@ -9,6 +13,7 @@ export const createIssueSchema = z.object({
   status: status.default('TODO'),
   priority: priority.default('MEDIUM'),
   assigneeId: z.string().uuid().nullable().optional(),
+  dueDate: dueDate.optional(),
 });
 
 export const updateIssueSchema = z
@@ -18,6 +23,7 @@ export const updateIssueSchema = z
     status,
     priority,
     assigneeId: z.string().uuid().nullable(),
+    dueDate,
   })
   .partial()
   .refine((v) => Object.keys(v).length > 0, 'Nothing to update');
@@ -28,6 +34,7 @@ export const createCommentSchema = z.object({
 
 export const listIssuesQuerySchema = z.object({
   status: status.optional(),
+  overdue: z.enum(['true', 'false']).optional(),
 });
 
 export type CreateIssueInput = z.infer<typeof createIssueSchema>;

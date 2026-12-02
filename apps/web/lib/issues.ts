@@ -27,5 +27,13 @@ export interface Issue {
   status: Status;
   priority: Priority;
   assigneeId: string | null;
+  // Календарная дата YYYY-MM-DD (ADR-0011); isOverdue вычисляет сервер.
+  dueDate: string | null;
+  isOverdue: boolean;
   projectId: string;
+}
+
+// Дата без времени: разбираем как UTC, чтобы часовой пояс браузера не сдвигал день.
+export function formatDay(day: string | null): string {
+  return day ? new Date(`${day}T00:00:00Z`).toLocaleDateString('ru-RU', { timeZone: 'UTC' }) : '—';
 }
