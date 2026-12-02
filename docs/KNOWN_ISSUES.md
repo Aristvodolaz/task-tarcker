@@ -24,9 +24,15 @@
 
 ## Product gaps
 - No assignee picker in the UI (API accepts `assigneeId`).
-- No board view, rich text, search, comments, attachments, notifications.
+- No rich text, attachments, notifications, full-text search.
 - UI controls are hand-written, not Radix/shadcn; keyboard and screen-reader behaviour is not audited.
-- Dark theme exists in CSS only; not verified visually.
+- Dark theme: проверен только фон body в E2E; визуального ревью нет.
+
+## Phase 3 (открыто)
+- **Нестабильный клик в E2E.** Сценарий `phase2-members-invitations` на desktop иногда зависает на клике «Add issue» до 60 с (в отдельных прогонах примерно 1 из 3). Trace обрывается на клике, ошибок в консоли нет. Причина не найдена. Флаги Chromium (`--disable-renderer-backgrounding` и др.) не помогли. Последний полный прогон 10/10. Расследовать до того, как считать E2E надёжным.
+- **Доска: перенос только мышью и касанием.** Клавиатурного переноса нет; статус меняется через select на карточке.
+- **Откат оптимистичного обновления** при ошибке сервера не покрыт автотестом (в проекте нет моков).
+- **Radix/shadcn (T3.1) и Tiptap (T3.4)** не сделаны. Таблица не виртуализирована (T3.3).
 
 ## Testing gaps
 - Playwright ran only on Chromium, at 1280×800 (desktop) and 375×812 (mobile). No Firefox or WebKit. No visual regression. No axe accessibility scan.

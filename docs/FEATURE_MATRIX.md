@@ -16,7 +16,7 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 10 | Assign issue in UI (assignee picker on create and in the table) | Verified | Playwright phase2 (member assigns issue); API `assigneeId` cross-tenant check in slice1 tests |
 | 10a | Member list (`GET /api/members`) and members page | Verified | API `members` tests; Playwright phase2 (member appears in roster) |
 | 11 | Responsive layout 375px and 1280px | Verified (basic) | Playwright runs both viewports; no visual review |
-| 12 | Dark mode | Built | CSS tokens exist; not verified in browser |
+| 12 | Dark mode | Verified (basic) | Playwright phase3: фон body меняется при смене темы; визуального ревью нет |
 | 13 | Health endpoint with DB check | Verified | API test `health` |
 | 14 | Invitations by one-time link (7-day expiry, hashed token, single use) | Verified | API `invitations` tests (hash-only storage, expiry, single use, existing account password, duplicate member); Playwright phase2 |
 | 14a | Role enforcement on invite and invitation list (OWNER/ADMIN) | Verified (API + UI) | API test `lets only OWNER and ADMIN invite or list invitations`; members page hides invite form for MEMBER |
@@ -30,7 +30,7 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 16c | Сброс пароля и подтверждение e-mail (T2.5) | Заблокировано | Нужен почтовый провайдер и домен отправки |
 | 17 | Notifications (BullMQ/Redis) | Not started | Needs Redis |
 | 18 | Attachments (MinIO / S3) | Not started | Needs object storage |
-| 19 | Kanban board with drag and drop | Not started | dnd-kit not yet added |
+| 19 | Kanban board with drag and drop | Verified (basic) | Playwright phase3 (desktop): перенос мышью через ручку с сохранением после перезагрузки; смена статуса через select. Откат при ошибке сервера не проверен автотестом; перенос с клавиатуры не реализован |
 | 20 | Rich-text descriptions (Tiptap) | Not started | — |
 | 21 | Full-text search | Not started | — |
 | 22 | OpenTelemetry tracing | Not started | — |
@@ -42,3 +42,5 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 28 | Telegram notifications | Blocked | No bot token or chat (secrets not shared with tools) |
 | 29 | Slack notifications | Blocked | No workspace app credentials |
 | 30 | Microsoft Teams notifications | Blocked | No tenant/webhook |
+| 31 | Сортировка и поиск в таблице задач | Verified | Playwright phase3: сортировка по заголовку (aria-sort, по возрастанию и убыванию), поиск по названию |
+| 32 | Адаптивность: нет горизонтального скролла страницы на 375px | Verified (basic) | Playwright phase3 на Pixel 5; широкая таблица скроллится внутри своего блока |

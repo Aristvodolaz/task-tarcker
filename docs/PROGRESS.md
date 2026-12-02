@@ -22,3 +22,9 @@
 
 - Not done in this slice (Phase 1): Docker Compose verification, CI, invitations, roles enforcement, comments, notifications, attachments, board, search, OpenTelemetry, k6, identity integrations (blocked).
 - Incidents: a broad `taskkill` on all Node processes was attempted during debugging and was denied by the permission system. Only specific processes were stopped afterwards.
+
+## 2026-12-02 — Phase 3 (виды и UX)
+- Сделано: доска задач с dnd-kit (T3.2), таблица на TanStack Table с сортировкой и поиском (T3.3, частично), проверка фона тёмной темы (T3.5), ADR-0009.
+- Исправлено: после обновления страницы на защищённом маршруте пользователя выкидывало на вход (гидрация стора); широкая таблица давала горизонтальный скролл на mobile; у заголовков не было `scope="col"`.
+- Проверено: `pnpm typecheck` в apps/web проходит; последний полный E2E 10/10 (phase2, phase2b, phase3, slice1; desktop 1280×800 и mobile 375×812).
+- Открыто: нестабильный клик в phase2 на desktop (KNOWN_ISSUES, раздел Phase 3); T3.1 Radix/a11y, T3.4 Tiptap, виртуализация T3.3.

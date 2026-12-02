@@ -31,10 +31,10 @@ Each slice ends with working, tested software. Dependencies are listed; acceptan
 
 ## Phase 3 — Views and UX
 - [ ] T3.1 Adopt Radix/shadcn primitives; keyboard navigation; a11y audit (axe) — *deps: ADR-0006 revision*
-- [ ] T3.2 Kanban board with dnd-kit; optimistic status moves with rollback — *deps: T1.6*
-- [ ] T3.3 TanStack Table for issue list, virtualization for >500 rows — *deps: T1.6*
+- [x] T3.2 Kanban board with dnd-kit; optimistic status moves with rollback — *deps: T1.6*. Сделано: доска, оптимистичный перенос, откат в коде; откат не покрыт автотестом (ADR-0009).
+- [ ] T3.3 TanStack Table for issue list, virtualization for >500 rows — *deps: T1.6*. Частично: таблица, сортировка и поиск сделаны; виртуализация не сделана (ADR-0009).
 - [ ] T3.4 Tiptap rich-text descriptions with sanitisation — *deps: T1.6*
-- [ ] T3.5 Dark theme verified in browser — *deps: none*
+- [x] T3.5 Dark theme verified in browser — *deps: none*. Проверен фон body при смене темы (E2E); визуального ревью нет.
 
 ## Phase 4 — Integrations and async
 - [ ] T4.1 Redis + BullMQ worker process; notification fan-out — *deps: T1.8*
