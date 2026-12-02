@@ -90,7 +90,7 @@ function BoardView({ projectId }: { projectId: string }) {
           ← Back to list
         </Link>
         <h1 className="text-xl font-semibold text-[var(--color-text)]">
-          {project.data ? `${project.data.key} board` : 'Board'}
+          {project.data ? project.data.name : 'Board'}
         </h1>
         <nav className="mt-2 flex gap-4 text-sm">
           <Link href={`/projects/${projectId}`} className="text-[var(--color-accent)] hover:underline">
@@ -120,6 +120,7 @@ function BoardView({ projectId }: { projectId: string }) {
         <div className="grid gap-4 md:grid-cols-3">
           {STATUSES.map((s) => (
             <Column key={s} status={s} title={`${STATUS_LABEL[s]} (${byStatus(s).length})`}>
+              {byStatus(s).length === 0 ? <p className="text-xs text-[var(--color-text-muted)]">No issues. Drop here to move.</p> : null}
               {byStatus(s).map((i) => (
                 <IssueCard
                   key={i.id}
@@ -182,7 +183,8 @@ function IssueCard({
         <button
           type="button"
           aria-label={`Drag ${issue.title}`}
-          className="touch-none cursor-grab rounded px-1 text-[var(--color-text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+          title="Drag to move"
+          className="-my-2 -mr-2 flex min-h-11 min-w-11 touch-none cursor-grab items-center justify-center rounded text-[var(--color-text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
           {...attributes}
           {...listeners}
         >

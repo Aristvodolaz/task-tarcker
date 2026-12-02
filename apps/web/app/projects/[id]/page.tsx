@@ -194,7 +194,7 @@ function ProjectView({ projectId }: { projectId: string }) {
         </div>
         <div className="flex gap-3">
           <Field label="Search">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title" />
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by title" />
           </Field>
           <Field label="Status">
             <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
