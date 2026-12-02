@@ -7,6 +7,16 @@ describe('срок задачи', () => {
     expect(isValidDay('2026-02-30')).toBe(false);
     expect(isValidDay('2026-1-2')).toBe(false);
     expect(isValidDay('02.12.2026')).toBe(false);
+    expect(isValidDay('2024-02-29')).toBe(true);
+    expect(isValidDay('2026-02-29')).toBe(false);
+    expect(isValidDay('')).toBe(false);
+  });
+
+  it('не бросает исключение на несуществующих месяцах и днях', () => {
+    expect(() => isValidDay('2026-13-01')).not.toThrow();
+    expect(isValidDay('2026-13-01')).toBe(false);
+    expect(isValidDay('2026-00-10')).toBe(false);
+    expect(isValidDay('2026-12-32')).toBe(false);
   });
 
   it('меняет «сегодня» на границе дня по Москве (UTC+3), а не по UTC', () => {

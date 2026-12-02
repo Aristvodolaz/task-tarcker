@@ -49,13 +49,12 @@ export class IssuesService {
   async list(tenantId: string, projectId: string, filter: { status?: IssueStatus; overdue?: boolean } = {}) {
     await this.assertProject(tenantId, projectId);
     const today = zonedToday(new Date());
+    // Условия складываются через AND: статус и просрочка не перезаписывают друг друга.
+    const conditions: Prisma.IssueWhereInput[] = [];
+    if (filter.status) conditions.push({ status: filter.status });
+    if (filter.overdue) conditions.push({ dueDate: { lt: today } }, { status: { not: 'DONE' } });
     const rows = await this.prisma.issue.findMany({
-      where: {
-        tenantId,
-        projectId,
-        ...(filter.status ? { status: filter.status } : {}),
-        ...(filter.overdue ? { dueDate: { lt: today }, status: { not: 'DONE' } } : {}),
-      },
+      where: { tenantId, projectId, AND: conditions },
       orderBy: { number: 'asc' },
       select: issueSelect,
     });

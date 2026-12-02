@@ -338,6 +338,39 @@ describe('срок задачи', () => {
     expect(all.body.find((i: { title: string }) => i.title === 'Сегодня')).toMatchObject({ isOverdue: false });
   });
 
+  it('статус и просрочка сочетаются: DONE + overdue даёт пусто, TODO + overdue — только просроченные TODO', async () => {
+    const owner = await registerWorkspace('Срок матрица', 'owner@due-m.test');
+    const { projectId } = await makeIssue(owner.accessToken);
+    const create = (title: string, body: object) =>
+      http().post(`/api/projects/${projectId}/issues`).set(auth(owner.accessToken)).send({ title, ...body }).expect(201);
+    await create('Просрочена TODO', { dueDate: dayOffset(-1), status: 'TODO' });
+    await create('Просрочена DONE', { dueDate: dayOffset(-1), status: 'DONE' });
+    await create('Просрочена IN_PROGRESS', { dueDate: dayOffset(-2), status: 'IN_PROGRESS' });
+    await create('Не просрочена TODO', { dueDate: dayOffset(3), status: 'TODO' });
+
+    const list = async (q: string) =>
+      (await http().get(`/api/projects/${projectId}/issues${q}`).set(auth(owner.accessToken)).expect(200)).body.map(
+        (i: { title: string }) => i.title,
+      );
+    expect(await list('?overdue=true&status=DONE')).toEqual([]);
+    expect(await list('?overdue=true&status=TODO')).toEqual(['Просрочена TODO']);
+    expect(await list('?overdue=true&status=IN_PROGRESS')).toEqual(['Просрочена IN_PROGRESS']);
+    // «Задача» — стартовая задача из makeIssue, тоже TODO.
+    expect(await list('?status=TODO')).toEqual(['Задача', 'Просрочена TODO', 'Не просрочена TODO']);
+  });
+
+  it('отклоняет несуществующую дату (месяц 13) с 400 и не меняет задачу', async () => {
+    const owner = await registerWorkspace('Срок невалидная', 'owner@due-bad.test');
+    const { issue } = await makeIssue(owner.accessToken);
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ dueDate: '2026-13-01' })
+      .expect(400);
+    const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
+    expect(got.body.dueDate).toBeNull();
+  });
+
   it('устанавливает и очищает срок, пишет изменение в журнал; некорректная дата отклоняется', async () => {
     const owner = await registerWorkspace('Срок Б', 'owner@due-b.test');
     const { issue } = await makeIssue(owner.accessToken);

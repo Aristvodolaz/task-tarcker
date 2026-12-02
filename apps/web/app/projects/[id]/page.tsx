@@ -54,6 +54,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   );
 }
 
+// Stable empty array: a fresh [] on every render makes TanStack Table see new data each time.
+const NO_ISSUES: Issue[] = [];
+
 function ProjectView({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<'ALL' | Status>('ALL');
@@ -160,7 +163,7 @@ function ProjectView({ projectId }: { projectId: string }) {
   );
 
   const table = useReactTable({
-    data: issues.data ?? [],
+    data: issues.data ?? NO_ISSUES,
     columns,
     state: { sorting, globalFilter: search },
     onSortingChange: setSorting,
@@ -198,7 +201,10 @@ function ProjectView({ projectId }: { projectId: string }) {
   }
 
   const rows = table.getRowModel().rows;
-  const hasIssues = (issues.data?.length ?? 0) > 0;
+  // "Нет задач" только без фильтров: при фильтре пустой результат — это «не найдено», а не пустой проект.
+  const filtering = filter !== 'ALL' || overdueOnly || search !== '';
+  const emptyProject = issues.data !== undefined && issues.data.length === 0 && !filtering;
+  const noMatches = issues.data !== undefined && !emptyProject && rows.length === 0;
 
   return (
     <div className="flex flex-col gap-6">
@@ -309,10 +315,10 @@ function ProjectView({ projectId }: { projectId: string }) {
 
       <Card className="overflow-hidden p-0">
         {issues.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Загрузка задач…</p> : null}
-        {issues.data && !hasIssues ? (
+        {emptyProject ? (
           <p className="p-5 text-sm text-[var(--color-text-2)]">В этом представлении задач пока нет. Добавьте задачу выше.</p>
         ) : null}
-        {hasIssues && rows.length === 0 ? (
+        {noMatches ? (
           <p className="p-5 text-sm text-[var(--color-text-2)]">По вашему запросу задачи не найдены.</p>
         ) : null}
         {rows.length > 0 ? (

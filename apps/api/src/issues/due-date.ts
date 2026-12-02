@@ -7,7 +7,9 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 // Принимает только существующую дату в формате YYYY-MM-DD (2026-02-30 отклоняется).
 export function isValidDay(value: string): boolean {
   if (!DAY.test(value)) return false;
-  return new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  // Invalid calendar dates (month 13, day 32) give NaN; toISOString() would throw RangeError on them.
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
 // Календарная дата в поясе DUE_DATE_ZONE, представленная как полночь UTC (так Prisma хранит @db.Date).
