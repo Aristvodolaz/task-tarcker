@@ -22,13 +22,13 @@ import { api, ApiError } from '@/lib/api';
 import { useMembers } from '@/lib/members';
 
 type Status = 'TODO' | 'IN_PROGRESS' | 'DONE';
-const STATUS_LABEL: Record<Status, string> = { TODO: 'To do', IN_PROGRESS: 'In progress', DONE: 'Done' };
+const STATUS_LABEL: Record<Status, string> = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Готово' };
 const FIELD_LABEL: Record<string, string> = {
-  title: 'Title',
-  description: 'Description',
-  status: 'Status',
-  priority: 'Priority',
-  assigneeId: 'Assignee',
+  title: 'Название задачи',
+  description: 'Описание',
+  status: 'Статус',
+  priority: 'Приоритет',
+  assigneeId: 'Исполнитель',
 };
 
 interface Issue {
@@ -56,7 +56,7 @@ interface Activity {
   actor: { name: string };
 }
 
-const commentSchema = z.object({ body: z.string().trim().min(1, 'Comment cannot be empty').max(5000) });
+const commentSchema = z.object({ body: z.string().trim().min(1, 'Комментарий не может быть пустым').max(5000, 'Не более 5000 символов') });
 
 export default function IssuePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -92,7 +92,7 @@ function IssueView({ issueId }: { issueId: string }) {
       void qc.invalidateQueries({ queryKey: ['issue', issueId] });
       void qc.invalidateQueries({ queryKey: ['activity', issueId] });
     },
-    onError: (e) => setError(e instanceof ApiError ? e.message : 'Could not update issue'),
+    onError: (e) => setError(e instanceof ApiError ? e.message : 'Не удалось обновить задачу'),
   });
 
   const addComment = useMutation({
@@ -105,10 +105,11 @@ function IssueView({ issueId }: { issueId: string }) {
   });
 
   const nameOf = (userId: string | null | undefined) =>
-    members.data?.find((m) => m.userId === userId)?.name ?? (userId ? 'Unknown' : 'Unassigned');
+    members.data?.find((m) => m.userId === userId)?.name ?? (userId ? 'Неизвестный участник' : 'Не назначен');
 
   const describe = (field: string, value: unknown) => {
     if (field === 'status') return STATUS_LABEL[value as Status] ?? String(value);
+    if (field === 'priority') return ({ LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий', URGENT: 'Срочный' } as Record<string, string>)[String(value)] ?? '—';
     if (field === 'assigneeId') return nameOf(value as string | null);
     return value === '' || value === null || value === undefined ? '—' : String(value);
   };
@@ -116,7 +117,7 @@ function IssueView({ issueId }: { issueId: string }) {
   if (issue.isError) {
     return (
       <p role="alert" className="text-[var(--color-danger)]">
-        {issue.error instanceof ApiError && issue.error.status === 404 ? 'Issue not found' : 'Could not load issue'}
+        {issue.error instanceof ApiError && issue.error.status === 404 ? 'Задача не найдена' : 'Не удалось загрузить задачу'}
       </p>
     );
   }
@@ -129,7 +130,7 @@ function IssueView({ issueId }: { issueId: string }) {
           className="inline-flex w-fit items-center gap-1.5 text-sm text-[var(--color-text-2)] hover:text-[var(--color-text)]"
         >
           <ArrowLeftIcon className="h-4 w-4" />
-          Back to project
+          К проекту
         </Link>
       ) : null}
 
@@ -138,16 +139,16 @@ function IssueView({ issueId }: { issueId: string }) {
           <p className="font-mono text-xs text-[var(--color-text-3)]">#{issue.data.number}</p>
         ) : null}
         <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
-          {issue.data ? issue.data.title : 'Loading…'}
+          {issue.data ? issue.data.title : 'Загрузка…'}
         </h1>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="flex min-w-0 flex-col gap-6">
           <Card>
-            <h2 className="text-base font-semibold text-[var(--color-text)]">Comments</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text)]">Комментарии</h2>
             {comments.data && comments.data.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--color-text-2)]">No comments yet.</p>
+              <p className="mt-2 text-sm text-[var(--color-text-2)]">Комментариев пока нет.</p>
             ) : null}
             <ul className="mt-4 flex flex-col gap-4">
               {comments.data?.map((c) => (
@@ -157,7 +158,7 @@ function IssueView({ issueId }: { issueId: string }) {
                     <p className="text-sm">
                       <span className="font-medium text-[var(--color-text)]">{c.author.name}</span>{' '}
                       <time className="text-xs text-[var(--color-text-3)]" dateTime={c.createdAt}>
-                        {new Date(c.createdAt).toLocaleString()}
+                        {new Date(c.createdAt).toLocaleString('ru-RU')}
                       </time>
                     </p>
                     <p className="mt-1 whitespace-pre-wrap text-sm text-[var(--color-text)]">{c.body}</p>
@@ -170,21 +171,21 @@ function IssueView({ issueId }: { issueId: string }) {
               onSubmit={form.handleSubmit((v) => addComment.mutate(v))}
               noValidate
             >
-              <Field label="Add a comment" error={form.formState.errors.body?.message}>
+              <Field label="Добавить комментарий" error={form.formState.errors.body?.message}>
                 <Textarea rows={3} {...form.register('body')} />
               </Field>
               <div className="flex justify-end">
                 <Button type="submit" disabled={addComment.isPending}>
-                  Comment
+                  Отправить комментарий
                 </Button>
               </div>
             </form>
           </Card>
 
           <Card>
-            <h2 className="text-base font-semibold text-[var(--color-text)]">Activity</h2>
+            <h2 className="text-base font-semibold text-[var(--color-text)]">История изменений</h2>
             {activity.data && activity.data.length === 0 ? (
-              <p className="mt-2 text-sm text-[var(--color-text-2)]">No activity yet.</p>
+              <p className="mt-2 text-sm text-[var(--color-text-2)]">Изменений пока нет.</p>
             ) : null}
             <ol className="mt-4 flex flex-col gap-4 border-l border-[var(--color-border)] pl-5 text-sm">
               {activity.data?.map((a) => (
@@ -196,17 +197,17 @@ function IssueView({ issueId }: { issueId: string }) {
                   <p className="text-[var(--color-text-2)]">
                     <span className="font-medium text-[var(--color-text)]">{a.actor.name}</span>{' '}
                     {a.kind === 'CREATED' ? (
-                      <span>created the issue</span>
+                      <span>создал(а) задачу</span>
                     ) : (
                       Object.entries(a.changes).map(([field, ch]) => (
                         <span key={field} className="mr-3">
-                          changed {FIELD_LABEL[field] ?? field}: {describe(field, ch.from)} → {describe(field, ch.to)}
+                          изменил(а) {FIELD_LABEL[field] ?? field}: {describe(field, ch.from)} → {describe(field, ch.to)}
                         </span>
                       ))
                     )}
                   </p>
                   <time className="text-xs text-[var(--color-text-3)]" dateTime={a.createdAt}>
-                    {new Date(a.createdAt).toLocaleString()}
+                    {new Date(a.createdAt).toLocaleString('ru-RU')}
                   </time>
                 </li>
               ))}
@@ -217,10 +218,10 @@ function IssueView({ issueId }: { issueId: string }) {
         {issue.data ? (
           <aside className="flex flex-col gap-4">
             <Card className="flex flex-col gap-4">
-              <h2 className="text-sm font-semibold text-[var(--color-text)]">Details</h2>
-              <Field label="Status">
+              <h2 className="text-sm font-semibold text-[var(--color-text)]">Подробности</h2>
+              <Field label="Статус">
                 <Select
-                  aria-label="Issue status"
+                  aria-label="Статус задачи"
                   value={issue.data.status}
                   onChange={(e) => update.mutate({ status: e.target.value as Status })}
                 >
@@ -231,13 +232,13 @@ function IssueView({ issueId }: { issueId: string }) {
                   ))}
                 </Select>
               </Field>
-              <Field label="Assignee">
+              <Field label="Исполнитель">
                 <Select
-                  aria-label="Issue assignee"
+                  aria-label="Исполнитель задачи"
                   value={issue.data.assigneeId ?? ''}
                   onChange={(e) => update.mutate({ assigneeId: e.target.value || null })}
                 >
-                  <option value="">Unassigned</option>
+                  <option value="">Не назначен</option>
                   {members.data?.map((m) => (
                     <option key={m.userId} value={m.userId}>
                       {m.name}
@@ -246,11 +247,11 @@ function IssueView({ issueId }: { issueId: string }) {
                 </Select>
               </Field>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-[var(--color-text-2)]">Priority</span>
+                <span className="text-[var(--color-text-2)]">Приоритет</span>
                 <PriorityLabel priority={issue.data.priority} />
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-[var(--color-text-2)]">Status</span>
+                <span className="text-[var(--color-text-2)]">Статус</span>
                 <Badge tone={issue.data.status === 'DONE' ? 'ok' : issue.data.status === 'IN_PROGRESS' ? 'warn' : 'neutral'}>
                   {STATUS_LABEL[issue.data.status]}
                 </Badge>

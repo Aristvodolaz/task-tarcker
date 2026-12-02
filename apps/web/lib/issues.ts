@@ -3,9 +3,9 @@ export type Status = 'TODO' | 'IN_PROGRESS' | 'DONE';
 export const STATUSES: Status[] = ['TODO', 'IN_PROGRESS', 'DONE'];
 
 export const STATUS_LABEL: Record<Status, string> = {
-  TODO: 'To do',
-  IN_PROGRESS: 'In progress',
-  DONE: 'Done',
+  TODO: 'К выполнению',
+  IN_PROGRESS: 'В работе',
+  DONE: 'Готово',
 };
 
 export interface Issue {

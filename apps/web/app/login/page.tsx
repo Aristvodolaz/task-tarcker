@@ -11,16 +11,16 @@ import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session-store';
 
 const loginSchema = z.object({
-  workspaceSlug: z.string().trim().min(1, 'Workspace is required'),
-  email: z.string().trim().email('Enter a valid email'),
-  password: z.string().min(1, 'Password is required'),
+  workspaceSlug: z.string().trim().min(1, 'Укажите рабочее пространство'),
+  email: z.string().trim().email('Введите корректный адрес электронной почты'),
+  password: z.string().min(1, 'Введите пароль'),
 });
 
 const registerSchema = z.object({
-  workspaceName: z.string().trim().min(2, 'At least 2 characters').max(80),
-  name: z.string().trim().min(1, 'Name is required').max(100),
-  email: z.string().trim().email('Enter a valid email'),
-  password: z.string().min(10, 'At least 10 characters'),
+  workspaceName: z.string().trim().min(2, 'Не менее 2 символов').max(80, 'Не более 80 символов'),
+  name: z.string().trim().min(1, 'Заполните поле').max(100, 'Не более 100 символов'),
+  email: z.string().trim().email('Введите корректный адрес электронной почты'),
+  password: z.string().min(10, 'Не менее 10 символов'),
 });
 
 type Session = {
@@ -53,7 +53,7 @@ export default function LoginPage() {
       setSession(s);
       router.replace('/projects');
     } catch (e) {
-      setServerError(e instanceof ApiError ? e.message : 'Could not sign in');
+      setServerError(e instanceof ApiError ? e.message : 'Не удалось войти');
     }
   }
 
@@ -64,7 +64,7 @@ export default function LoginPage() {
       setSession(s);
       router.replace('/projects');
     } catch (e) {
-      setServerError(e instanceof ApiError ? e.message : 'Could not create workspace');
+      setServerError(e instanceof ApiError ? e.message : 'Не удалось создать пространство');
     }
   }
 
@@ -82,7 +82,7 @@ export default function LoginPage() {
           }`}
           onClick={() => setMode('login')}
         >
-          Sign in
+          Войти
         </button>
         <button
           type="button"
@@ -95,19 +95,19 @@ export default function LoginPage() {
           }`}
           onClick={() => setMode('register')}
         >
-          Create workspace
+          Создать пространство
         </button>
       </div>
 
       {mode === 'login' ? (
         <form className="flex flex-col gap-4" onSubmit={loginForm.handleSubmit(submitLogin)} noValidate>
-          <Field label="Workspace" error={loginForm.formState.errors.workspaceSlug?.message}>
+          <Field label="Рабочее пространство" error={loginForm.formState.errors.workspaceSlug?.message}>
             <Input autoComplete="organization" {...loginForm.register('workspaceSlug')} />
           </Field>
-          <Field label="Email" error={loginForm.formState.errors.email?.message}>
+          <Field label="Электронная почта" error={loginForm.formState.errors.email?.message}>
             <Input type="email" autoComplete="email" {...loginForm.register('email')} />
           </Field>
-          <Field label="Password" error={loginForm.formState.errors.password?.message}>
+          <Field label="Пароль" error={loginForm.formState.errors.password?.message}>
             <Input type="password" autoComplete="current-password" {...loginForm.register('password')} />
           </Field>
           {serverError ? (
@@ -116,21 +116,21 @@ export default function LoginPage() {
             </p>
           ) : null}
           <Button type="submit" className="mt-1 w-full" disabled={loginForm.formState.isSubmitting}>
-            Sign in
+            Войти
           </Button>
         </form>
       ) : (
         <form className="flex flex-col gap-4" onSubmit={registerForm.handleSubmit(submitRegister)} noValidate>
-          <Field label="Workspace name" error={registerForm.formState.errors.workspaceName?.message}>
+          <Field label="Название пространства" error={registerForm.formState.errors.workspaceName?.message}>
             <Input {...registerForm.register('workspaceName')} />
           </Field>
-          <Field label="Your name" error={registerForm.formState.errors.name?.message}>
+          <Field label="Ваше имя" error={registerForm.formState.errors.name?.message}>
             <Input autoComplete="name" {...registerForm.register('name')} />
           </Field>
-          <Field label="Email" error={registerForm.formState.errors.email?.message}>
+          <Field label="Электронная почта" error={registerForm.formState.errors.email?.message}>
             <Input type="email" autoComplete="email" {...registerForm.register('email')} />
           </Field>
-          <Field label="Password" error={registerForm.formState.errors.password?.message}>
+          <Field label="Пароль" error={registerForm.formState.errors.password?.message}>
             <Input type="password" autoComplete="new-password" {...registerForm.register('password')} />
           </Field>
           {serverError ? (
@@ -139,7 +139,7 @@ export default function LoginPage() {
             </p>
           ) : null}
           <Button type="submit" className="mt-1 w-full" disabled={registerForm.formState.isSubmitting}>
-            Create workspace
+            Создать пространство
           </Button>
         </form>
       )}

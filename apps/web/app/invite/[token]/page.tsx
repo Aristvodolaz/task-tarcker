@@ -25,8 +25,8 @@ interface Session {
 
 // Name is only needed for a new account; the server enforces it and explains when missing.
 const schema = z.object({
-  name: z.string().trim().max(100),
-  password: z.string().min(1, 'Password is required'),
+  name: z.string().trim().max(100, 'Не более 100 символов'),
+  password: z.string().min(1, 'Введите пароль'),
 });
 
 export default function InvitePage({ params }: { params: Promise<{ token: string }> }) {
@@ -53,15 +53,15 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
       setSession(s);
       router.replace('/projects');
     },
-    onError: (e) => setServerError(e instanceof ApiError ? e.message : 'Could not accept invitation'),
+    onError: (e) => setServerError(e instanceof ApiError ? e.message : 'Не удалось принять приглашение'),
   });
 
   return (
-    <AuthFrame title="Join a workspace">
-      {preview.isPending ? <p className="text-sm text-[var(--color-text-2)]">Checking invitation…</p> : null}
+    <AuthFrame title="Присоединиться к пространству">
+      {preview.isPending ? <p className="text-sm text-[var(--color-text-2)]">Проверка приглашения…</p> : null}
       {preview.isError ? (
         <p role="alert" className="text-sm text-[var(--color-danger)]">
-          This invitation is invalid, has already been used, or has expired.
+          Приглашение недействительно, уже использовано или срок его действия истёк.
         </p>
       ) : null}
       {preview.data ? (
@@ -74,14 +74,14 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
           noValidate
         >
           <p className="rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-3 text-sm text-[var(--color-text-2)]">
-            You were invited to <strong className="text-[var(--color-text)]">{preview.data.workspaceName}</strong> as{' '}
-            {preview.data.role === 'ADMIN' ? 'an admin' : 'a member'}, using {preview.data.email}. If you already
-            have an account with this email, enter its password. Otherwise choose a password for a new account.
+            Вас пригласили в <strong className="text-[var(--color-text)]">{preview.data.workspaceName}</strong> в роли{' '}
+            {preview.data.role === 'ADMIN' ? 'администратора' : 'участника'}. Адрес: {preview.data.email}. Если у вас уже
+            есть аккаунт с этим адресом, введите его пароль. Иначе придумайте пароль для нового аккаунта.
           </p>
-          <Field label="Your name (new accounts only)" error={form.formState.errors.name?.message}>
+          <Field label="Ваше имя (для нового аккаунта)" error={form.formState.errors.name?.message}>
             <Input autoComplete="name" {...form.register('name')} />
           </Field>
-          <Field label="Password" error={form.formState.errors.password?.message}>
+          <Field label="Пароль" error={form.formState.errors.password?.message}>
             <Input type="password" autoComplete="new-password" {...form.register('password')} />
           </Field>
           {serverError ? (
@@ -90,7 +90,7 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
             </p>
           ) : null}
           <Button type="submit" className="mt-1 w-full" disabled={accept.isPending}>
-            Join workspace
+            Присоединиться
           </Button>
         </form>
       ) : null}

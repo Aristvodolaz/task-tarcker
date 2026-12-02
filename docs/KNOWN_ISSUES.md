@@ -42,3 +42,17 @@
 
 ## Blocked external verifications
 LDAP/AD, SAML/OIDC, Telegram, Slack, Microsoft Teams — no test accounts or infrastructure are available here. They stay **Blocked** in FEATURE_MATRIX.md and must not be marked as working until verified against a real directory or bot.
+
+## Аудит 2026-12-02
+
+- Карточка задачи не показывает description и не редактирует title/description/priority, хотя API поддерживает их (R1-01).
+- Списки задач, комментариев и истории не ограничены пагинацией (R1-04).
+- Снимок для истории обновления читается до транзакции; конкурентные изменения не защищены версией (R1-09).
+- Некоторые update используют только id после предварительной tenant-проверки; прямой обход не доказан, но правило tenantId в каждом запросе не соблюдено (R1-10).
+- Нет UI-обработки ряда ошибок комментариев/истории/назначения (R1-08).
+- PRD и старые разделы этого файла содержат устаревшие пробелы относительно ролей, приглашений, назначений и истории; требуется сверка A04.
+- Подробности и критерии исправлений: [YOUTRACK_AUDIT.md](YOUTRACK_AUDIT.md), [CLAUDE_BACKLOG.md](CLAUDE_BACKLOG.md).
+
+- Playwright использует reuseExistingServer=true: старый Next.js на 3000 может показывать предыдущую сборку даже после next build. В текущем прогоне обнаружен английский интерфейс; перед повтором перезапущен только подтверждённый Next.js-процесс этого проекта. Для CI нужен управляемый свежий сервер (R1-13).
+
+- **Mobile axe, 2026-12-02:** таблица участников (`apps/web/app/members/page.tsx`, контейнер `.overflow-x-auto`) не имеет клавиатурного доступа к прокрутке: `scrollable-region-focusable`, serious. Финальный E2E 11/12; функциональные сценарии проходят. Исправление и повтор axe — R2-11, до признания интерфейса полностью доступным.

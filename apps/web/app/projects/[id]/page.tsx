@@ -38,7 +38,7 @@ interface Project {
 }
 
 const createIssueSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required').max(200),
+  title: z.string().trim().min(1, 'Введите название задачи').max(200, 'Не более 200 символов'),
   assigneeId: z.string(),
 });
 
@@ -88,11 +88,11 @@ function ProjectView({ projectId }: { projectId: string }) {
   const columns = useMemo(
     () => [
       col.accessor('number', {
-        header: 'Key',
+        header: 'Ключ',
         cell: (c) => <span className="font-mono text-xs text-[var(--color-text-3)]">{key}-{c.getValue()}</span>,
       }),
       col.accessor('title', {
-        header: 'Title',
+        header: 'Название задачи',
         cell: (c) => (
           <Link
             href={`/issues/${c.row.original.id}`}
@@ -102,18 +102,18 @@ function ProjectView({ projectId }: { projectId: string }) {
           </Link>
         ),
       }),
-      col.accessor('priority', { header: 'Priority', cell: (c) => <PriorityLabel priority={c.getValue()} /> }),
+      col.accessor('priority', { header: 'Приоритет', cell: (c) => <PriorityLabel priority={c.getValue()} /> }),
       col.accessor('assigneeId', {
-        header: 'Assignee',
+        header: 'Исполнитель',
         enableSorting: false,
         cell: (c) => (
           <Select
-            aria-label={`Assignee of ${c.row.original.title}`}
+            aria-label={`Исполнитель задачи ${c.row.original.title}`}
             className="w-40"
             value={c.getValue() ?? ''}
             onChange={(e) => setAssignee.mutate({ issueId: c.row.original.id, assigneeId: e.target.value || null })}
           >
-            <option value="">Unassigned</option>
+            <option value="">Не назначен</option>
             {members.data?.map((m) => (
               <option key={m.userId} value={m.userId}>
                 {m.name}
@@ -123,10 +123,10 @@ function ProjectView({ projectId }: { projectId: string }) {
         ),
       }),
       col.accessor('status', {
-        header: 'Status',
+        header: 'Статус',
         cell: (c) => (
           <Select
-            aria-label={`Status of ${c.row.original.title}`}
+            aria-label={`Статус задачи ${c.row.original.title}`}
             className="w-36"
             value={c.getValue()}
             onChange={(e) => setStatus.mutate({ issueId: c.row.original.id, status: e.target.value as Status })}
@@ -175,8 +175,8 @@ function ProjectView({ projectId }: { projectId: string }) {
     return (
       <p role="alert" className="text-[var(--color-danger)]">
         {project.error instanceof ApiError && project.error.status === 404
-          ? 'Project not found'
-          : 'Could not load project'}
+          ? 'Проект не найден'
+          : 'Не удалось загрузить проект'}
       </p>
     );
   }
@@ -192,7 +192,7 @@ function ProjectView({ projectId }: { projectId: string }) {
           className="inline-flex w-fit items-center gap-1.5 text-sm text-[var(--color-text-2)] hover:text-[var(--color-text)]"
         >
           <ArrowLeftIcon className="h-4 w-4" />
-          Projects
+          Проекты
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
@@ -205,37 +205,37 @@ function ProjectView({ projectId }: { projectId: string }) {
                   {project.data.name}
                 </>
               ) : (
-                'Loading…'
+                'Загрузка…'
               )}
             </h1>
           </div>
-          <nav aria-label="Project views" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-1 text-sm">
+          <nav aria-label="Представления проекта" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-1 text-sm">
             <span aria-current="page" className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-3 py-1.5 font-medium text-[var(--color-text)] shadow-[var(--color-shadow)]">
-              List
+              Список
             </span>
             <Link
               href={`/projects/${projectId}/board`}
               className="rounded-[var(--radius-md)] px-3 py-1.5 font-medium text-[var(--color-text-2)] hover:text-[var(--color-text)]"
             >
-              Board
+              Доска
             </Link>
           </nav>
         </div>
       </div>
 
       <Card>
-        <h2 className="text-base font-semibold text-[var(--color-text)]">New issue</h2>
+        <h2 className="text-base font-semibold text-[var(--color-text)]">Новая задача</h2>
         <form
           className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
           onSubmit={form.handleSubmit((v) => createIssue.mutate(v))}
           noValidate
         >
-          <Field label="Title" error={form.formState.errors.title?.message}>
-            <Input placeholder="What needs to be done?" {...form.register('title')} />
+          <Field label="Название задачи" error={form.formState.errors.title?.message}>
+            <Input placeholder="Что нужно сделать?" {...form.register('title')} />
           </Field>
-          <Field label="Assignee">
+          <Field label="Исполнитель">
             <Select {...form.register('assigneeId')}>
-              <option value="">Unassigned</option>
+              <option value="">Не назначен</option>
               {members.data?.map((m) => (
                 <option key={m.userId} value={m.userId}>
                   {m.name}
@@ -244,12 +244,12 @@ function ProjectView({ projectId }: { projectId: string }) {
             </Select>
           </Field>
           <Button type="submit" disabled={createIssue.isPending}>
-            Add issue
+            Добавить задачу
           </Button>
         </form>
         {createIssue.isError ? (
           <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
-            {createIssue.error instanceof ApiError ? createIssue.error.message : 'Could not create issue'}
+            {createIssue.error instanceof ApiError ? createIssue.error.message : 'Не удалось создать задачу'}
           </p>
         ) : null}
       </Card>
@@ -257,12 +257,12 @@ function ProjectView({ projectId }: { projectId: string }) {
       <div className="flex flex-wrap items-end gap-3">
         <div className="relative w-full sm:w-72">
           <label className="flex flex-col gap-1.5 text-sm">
-            <span className="font-medium text-[var(--color-text)]">Search</span>
+            <span className="font-medium text-[var(--color-text)]">Поиск</span>
             <span className="relative">
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-3)]" />
               <Input
                 type="search"
-                placeholder="Search by title"
+                placeholder="Поиск по названию"
                 className="pl-9"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
@@ -270,9 +270,9 @@ function ProjectView({ projectId }: { projectId: string }) {
             </span>
           </label>
         </div>
-        <Field label="Status" className="w-44">
+        <Field label="Статус" className="w-44">
           <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
-            <option value="ALL">All statuses</option>
+            <option value="ALL">Все статусы</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
                 {STATUS_LABEL[s]}
@@ -283,12 +283,12 @@ function ProjectView({ projectId }: { projectId: string }) {
       </div>
 
       <Card className="overflow-hidden p-0">
-        {issues.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Loading issues…</p> : null}
+        {issues.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Загрузка задач…</p> : null}
         {issues.data && !hasIssues ? (
-          <p className="p-5 text-sm text-[var(--color-text-2)]">No issues match this view. Add one above.</p>
+          <p className="p-5 text-sm text-[var(--color-text-2)]">В этом представлении задач пока нет. Добавьте задачу выше.</p>
         ) : null}
         {hasIssues && rows.length === 0 ? (
-          <p className="p-5 text-sm text-[var(--color-text-2)]">No issues match the search.</p>
+          <p className="p-5 text-sm text-[var(--color-text-2)]">По вашему запросу задачи не найдены.</p>
         ) : null}
         {rows.length > 0 ? (
           <div className="overflow-x-auto">
@@ -339,7 +339,7 @@ function ProjectView({ projectId }: { projectId: string }) {
         ) : null}
         {setStatus.isError ? (
           <p role="alert" className="border-t border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-danger)]">
-            Could not update status
+            Не удалось изменить статус
           </p>
         ) : null}
       </Card>

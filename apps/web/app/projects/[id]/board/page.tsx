@@ -72,7 +72,7 @@ function BoardView({ projectId }: { projectId: string }) {
     },
     onError: (e, _vars, ctx) => {
       if (ctx?.previous) qc.setQueryData(boardKey, ctx.previous);
-      setError(e instanceof ApiError ? `Move failed: ${e.message}` : 'Move failed. The change was reverted.');
+      setError(e instanceof ApiError ? `Не удалось переместить задачу: ${e.message}` : 'Не удалось переместить задачу. Изменение отменено.');
     },
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ['board', projectId] });
@@ -98,24 +98,24 @@ function BoardView({ projectId }: { projectId: string }) {
           className="inline-flex w-fit items-center gap-1.5 text-sm text-[var(--color-text-2)] hover:text-[var(--color-text)]"
         >
           <ArrowLeftIcon className="h-4 w-4" />
-          Back to list
+          К списку
         </Link>
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="min-w-0">
             <p className="font-mono text-xs text-[var(--color-text-3)]">{project.data?.key ?? ''}</p>
             <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
-              {project.data ? project.data.name : 'Board'}
+              {project.data ? project.data.name : 'Доска'}
             </h1>
           </div>
-          <nav aria-label="Project views" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-1 text-sm">
+          <nav aria-label="Представления проекта" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-1 text-sm">
             <Link
               href={`/projects/${projectId}`}
               className="rounded-[var(--radius-md)] px-3 py-1.5 font-medium text-[var(--color-text-2)] hover:text-[var(--color-text)]"
             >
-              List
+              Список
             </Link>
             <span aria-current="page" className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-3 py-1.5 font-medium text-[var(--color-text)] shadow-[var(--color-shadow)]">
-              Board
+              Доска
             </span>
           </nav>
         </div>
@@ -123,7 +123,7 @@ function BoardView({ projectId }: { projectId: string }) {
 
       {project.isError ? (
         <p role="alert" className="text-[var(--color-danger)]">
-          {project.error instanceof ApiError && project.error.status === 404 ? 'Project not found' : 'Could not load project'}
+          {project.error instanceof ApiError && project.error.status === 404 ? 'Проект не найден' : 'Не удалось загрузить проект'}
         </p>
       ) : null}
       {error ? (
@@ -133,17 +133,25 @@ function BoardView({ projectId }: { projectId: string }) {
       ) : null}
       {issues.isError ? (
         <p role="alert" className="text-[var(--color-danger)]">
-          Could not load issues
+          Не удалось загрузить задачи
         </p>
       ) : null}
 
-      <DndContext sensors={sensors} onDragEnd={onDragEnd}>
+      <DndContext sensors={sensors} onDragEnd={onDragEnd} accessibility={{
+        screenReaderInstructions: { draggable: 'Для изменения статуса задачи используйте список статусов на карточке.' },
+        announcements: {
+          onDragStart: () => 'Начато перемещение задачи.',
+          onDragOver: ({ over }) => over ? `Задача над колонкой «${STATUS_LABEL[over.id as Status]}».` : 'Задача вне колонок.',
+          onDragEnd: ({ over }) => over ? `Задача отпущена в колонке «${STATUS_LABEL[over.id as Status]}».` : 'Перемещение отменено.',
+          onDragCancel: () => 'Перемещение отменено.',
+        },
+      }}>
         <div className="grid gap-4 md:grid-cols-3">
           {STATUSES.map((s) => (
             <Column key={s} status={s} title={STATUS_LABEL[s]} count={byStatus(s).length}>
               {byStatus(s).length === 0 ? (
-                <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] px-3 py-6 text-center text-xs text-[var(--color-text-3)]">
-                  No issues. Drop here to move.
+                <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] px-3 py-6 text-center text-xs text-[var(--color-text-2)]">
+                  Задач пока нет. Перетащите задачу сюда.
                 </p>
               ) : null}
               {byStatus(s).map((i) => (
@@ -204,7 +212,7 @@ function IssueCard({
   assignee: string | undefined;
   onStatus: (status: Status) => void;
 }) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: issue.id });
+  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: issue.id, attributes: { roleDescription: 'перетаскиваемая задача' } });
   const style = transform ? { transform: `translate3d(${transform.x}px, ${transform.y}px, 0)` } : undefined;
   return (
     <article
@@ -221,8 +229,8 @@ function IssueCard({
         {/* Drag handle only: keeps the card a plain article with a link and a select inside. */}
         <button
           type="button"
-          aria-label={`Drag ${issue.title}`}
-          title="Drag to move"
+          aria-label={`Перетащить ${issue.title}`}
+          title="Перетащите для перемещения"
           className="-my-2 -mr-2 flex min-h-11 min-w-11 touch-none cursor-grab items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-3)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
           {...attributes}
           {...listeners}
@@ -238,10 +246,10 @@ function IssueCard({
       </Link>
       <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-text-2)]">
         <PriorityLabel priority={issue.priority} />
-        <span className="truncate">{assignee ?? 'Unassigned'}</span>
+        <span className="truncate">{assignee ?? 'Не назначен'}</span>
       </div>
       <Select
-        aria-label={`Status of ${issue.title}`}
+        aria-label={`Статус задачи ${issue.title}`}
         value={issue.status}
         onChange={(e) => onStatus(e.target.value as Status)}
       >

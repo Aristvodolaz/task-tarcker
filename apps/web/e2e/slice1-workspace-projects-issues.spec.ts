@@ -15,40 +15,40 @@ test('workspace, project, issue and status journey', async ({ page }) => {
   const problems = watch(page);
 
   await page.goto('/login');
-  await page.getByRole('tab', { name: 'Create workspace' }).click();
-  await page.getByLabel('Workspace name').fill(workspace);
-  await page.getByLabel('Your name').fill('Owner Person');
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Create workspace' }).click();
+  await page.getByRole('tab', { name: 'Создать пространство' }).click();
+  await page.getByLabel('Название пространства').fill(workspace);
+  await page.getByLabel('Ваше имя').fill('Owner Person');
+  await page.getByLabel('Электронная почта').fill(email);
+  await page.getByLabel('Пароль').fill(password);
+  await page.getByRole('button', { name: 'Создать пространство' }).click();
 
   await expect(page).toHaveURL(/\/projects$/);
-  await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Проекты' })).toBeVisible();
 
-  await page.getByLabel('Key').fill('kms');
-  await page.getByLabel('Name').fill('Komus platform');
-  await page.getByRole('button', { name: 'Create project' }).click();
+  await page.getByLabel('Ключ').fill('kms');
+  await page.getByLabel('Название').fill('Komus platform');
+  await page.getByRole('button', { name: 'Создать проект' }).click();
   await expect(page.getByRole('link', { name: /Komus platform/ })).toBeVisible();
 
   await page.getByRole('link', { name: /Komus platform/ }).click();
   await expect(page.getByRole('heading', { name: /Komus platform/ })).toBeVisible();
 
-  await page.getByLabel('Title').fill('Set up CI pipeline');
-  await page.getByRole('button', { name: 'Add issue' }).click();
+  await page.getByLabel('Название задачи').fill('Set up CI pipeline');
+  await page.getByRole('button', { name: 'Добавить задачу' }).click();
   const row = page.getByRole('row', { name: /Set up CI pipeline/ });
   await expect(row).toBeVisible();
   await expect(row).toContainText('KMS-1');
 
-  await row.getByLabel('Status of Set up CI pipeline').selectOption('DONE');
-  await expect(row.getByLabel('Status of Set up CI pipeline')).toHaveValue('DONE');
+  await row.getByLabel('Статус задачи Set up CI pipeline').selectOption('DONE');
+  await expect(row.getByLabel('Статус задачи Set up CI pipeline')).toHaveValue('DONE');
 
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Выйти' }).click();
   await expect(page).toHaveURL(/\/login$/);
 
-  await page.getByLabel('Workspace', { exact: true }).fill(`acme-${unique}`);
-  await page.getByLabel('Email').fill(email);
-  await page.getByLabel('Password').fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByLabel('Рабочее пространство', { exact: true }).fill(`acme-${unique}`);
+  await page.getByLabel('Электронная почта').fill(email);
+  await page.getByLabel('Пароль').fill(password);
+  await page.getByRole('button', { name: 'Войти' }).click();
   await expect(page).toHaveURL(/\/projects$/);
   await expect(page.getByRole('link', { name: /Komus platform/ })).toBeVisible();
 
@@ -58,11 +58,11 @@ test('workspace, project, issue and status journey', async ({ page }) => {
 test('wrong password shows an error and stays on login', async ({ page }) => {
   const problems = watch(page);
   await page.goto('/login');
-  await page.getByLabel('Workspace', { exact: true }).fill('no-such-workspace');
-  await page.getByLabel('Email').fill('nobody@example.test');
-  await page.getByLabel('Password').fill('whatever-password');
-  await page.getByRole('button', { name: 'Sign in' }).click();
-  await expect(page.locator('p[role="alert"]')).toContainText('Invalid credentials');
+  await page.getByLabel('Рабочее пространство', { exact: true }).fill('no-such-workspace');
+  await page.getByLabel('Электронная почта').fill('nobody@example.test');
+  await page.getByLabel('Пароль').fill('whatever-password');
+  await page.getByRole('button', { name: 'Войти' }).click();
+  await expect(page.locator('p[role="alert"]')).toContainText('Неверные данные для входа');
   await expect(page).toHaveURL(/\/login$/);
   // The 401 is an expected outcome here, so only non-HTTP problems fail this test.
   const expected401 = (p: string) =>

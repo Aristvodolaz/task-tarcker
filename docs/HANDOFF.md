@@ -23,3 +23,7 @@
 ## Watch out for
 - Don't run the API with `tsx`; use the compiled build (see KNOWN_ISSUES).
 - Tests truncate tables in `komus_test` only. Never point the test setup at `komus`.
+
+## Аудит и следующий план (2026-12-02)
+
+Перед новой реализацией прочитать [YOUTRACK_AUDIT.md](YOUTRACK_AUDIT.md) и выполнять [CLAUDE_BACKLOG.md](CLAUDE_BACKLOG.md) с обновлением чекбоксов после проверок. Ближайший продуктовый пробел: API поддерживает description/title/priority, но полноценного редактирования в карточке нет.

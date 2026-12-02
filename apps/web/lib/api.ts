@@ -11,17 +11,71 @@ export class ApiError extends Error {
   }
 }
 
+const ERROR_MESSAGES: Record<string, string> = {
+  'Nothing to update': 'Нет изменений для сохранения',
+  'Comment cannot be empty': 'Комментарий не может быть пустым',
+  'Invalid credentials': 'Неверные данные для входа',
+  'Email is already registered': 'Этот адрес электронной почты уже зарегистрирован',
+  'Insufficient role for this action': 'Недостаточно прав для этого действия',
+  'Assignee is not a member of this workspace': 'Исполнитель не состоит в этом рабочем пространстве',
+  'Issue not found': 'Задача не найдена',
+  'Project not found': 'Проект не найден',
+  'Member not found': 'Участник не найден',
+  'You cannot change your own membership': 'Нельзя изменить собственное участие в пространстве',
+  'Insufficient role to manage this member': 'Недостаточно прав для управления этим участником',
+  'Only the owner can grant admin': 'Только владелец может назначить администратора',
+  'This person is already a member': 'Этот пользователь уже состоит в пространстве',
+  'You are already a member of this workspace': 'Вы уже состоите в этом рабочем пространстве',
+  'Invitation not found or expired': 'Приглашение не найдено или срок его действия истёк',
+  'Name is required for a new account': 'Для нового аккаунта необходимо указать имя',
+  'Password must be at least 10 characters': 'Пароль должен содержать не менее 10 символов',
+};
+
+const FIELD_LABELS: Record<string, string> = {
+  name: 'Имя или название', email: 'Электронная почта', password: 'Пароль',
+  workspaceName: 'Название пространства', workspaceSlug: 'Рабочее пространство',
+  key: 'Ключ проекта', title: 'Название задачи', description: 'Описание',
+  body: 'Комментарий', status: 'Статус', priority: 'Приоритет',
+  assigneeId: 'Исполнитель', role: 'Роль', token: 'Приглашение',
+};
+
+function translateError(message: string, fallback: string): string {
+  if (ERROR_MESSAGES[message]) return ERROR_MESSAGES[message];
+  const projectKey = /^Project key (.+) already exists$/.exec(message);
+  if (projectKey) return `Проект с ключом ${projectKey[1]} уже существует`;
+  const minimum = /^String must contain at least (\d+) character\(s\)$/.exec(message);
+  if (minimum) return `Не менее ${minimum[1]} символов`;
+  const maximum = /^String must contain at most (\d+) character\(s\)$/.exec(message);
+  if (maximum) return `Не более ${maximum[1]} символов`;
+  if (message === 'Invalid email') return 'Введите корректный адрес электронной почты';
+  return fallback;
+}
+
 function messageFrom(body: unknown, status: number): string {
+  const fallback = ({
+    400: 'Проверьте введённые данные',
+    401: 'Необходимо войти в аккаунт',
+    403: 'Недостаточно прав для этого действия',
+    404: 'Запрашиваемые данные не найдены',
+    409: 'Данные уже существуют или были изменены',
+  } as Record<number, string>)[status] ?? `Не удалось выполнить запрос (${status}). Попробуйте позже`;
   if (body && typeof body === 'object' && 'message' in body) {
     const m = (body as { message: unknown }).message;
-    if (typeof m === 'string') return m;
+    if (typeof m === 'string') return translateError(m, fallback);
     if (Array.isArray(m)) {
       return m
-        .map((i: { path?: string; message?: string }) => (i.path ? `${i.path}: ${i.message}` : i.message))
+        .map((i: unknown) => {
+          if (typeof i === 'string') return translateError(i, fallback);
+          if (!i || typeof i !== 'object') return fallback;
+          const { path, message } = i as { path?: unknown; message?: unknown };
+          const label = typeof path === 'string' ? FIELD_LABELS[path] : undefined;
+          const text = typeof message === 'string' ? translateError(message, fallback) : fallback;
+          return label ? `${label}: ${text}` : text;
+        })
         .join('; ');
     }
   }
-  return `Request failed (${status})`;
+  return fallback;
 }
 
 // Single entry point for API calls. Adds the bearer token and turns non-2xx into ApiError.

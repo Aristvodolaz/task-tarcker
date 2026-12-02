@@ -5,12 +5,12 @@ import { Providers } from './providers';
 
 export const metadata: Metadata = {
   title: 'Komus Track',
-  description: 'Enterprise task and project tracker',
+  description: 'Корпоративная система управления задачами и проектами',
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="ru">
       <body>
         <Providers>{children}</Providers>
       </body>

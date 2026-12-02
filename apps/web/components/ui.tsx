@@ -124,10 +124,10 @@ export function Badge({
 
 // Priority is shown as text plus a dot, so it does not rely on colour alone.
 const PRIORITY: Record<string, { label: string; dot: string }> = {
-  URGENT: { label: 'Urgent', dot: 'bg-[var(--color-danger)]' },
-  HIGH: { label: 'High', dot: 'bg-[var(--color-warn)]' },
-  MEDIUM: { label: 'Medium', dot: 'bg-[var(--color-accent)]' },
-  LOW: { label: 'Low', dot: 'bg-[var(--color-text-3)]' },
+  URGENT: { label: 'Срочный', dot: 'bg-[var(--color-danger)]' },
+  HIGH: { label: 'Высокий', dot: 'bg-[var(--color-warn)]' },
+  MEDIUM: { label: 'Средний', dot: 'bg-[var(--color-accent)]' },
+  LOW: { label: 'Низкий', dot: 'bg-[var(--color-text-3)]' },
 };
 
 export function PriorityLabel({ priority }: { priority: string }) {

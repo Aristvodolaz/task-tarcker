@@ -56,9 +56,9 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
               Komus Track
             </Link>
-            <nav aria-label="Main" className="flex items-center gap-1">
-              {navLink('/projects', 'Projects', pathname.startsWith('/projects'))}
-              {navLink('/members', 'Members', pathname.startsWith('/members'))}
+            <nav aria-label="Основная навигация" className="flex items-center gap-1">
+              {navLink('/projects', 'Проекты', pathname.startsWith('/projects'))}
+              {navLink('/members', 'Участники', pathname.startsWith('/members'))}
             </nav>
           </div>
           <div className="flex items-center gap-3">
@@ -77,7 +77,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 router.replace('/login');
               }}
             >
-              Sign out
+              Выйти
             </Button>
           </div>
         </div>

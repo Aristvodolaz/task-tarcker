@@ -57,3 +57,7 @@ Each slice ends with working, tested software. Dependencies are listed; acceptan
 - [ ] T8.1 Security review (OWASP ASVS L2 checklist), rate limiting on auth, secrets handling
 - [ ] T8.2 Backups, migrations rollback plan, runbook
 - [ ] T8.3 Final audit and FEATURE_MATRIX sign-off
+
+## Актуальный продуктовый план после аудита YouTrack (2026-12-02)
+
+Приоритетный список для Claude с чекбоксами, зависимостями и приёмкой: [CLAUDE_BACKLOG.md](CLAUDE_BACKLOG.md). Обоснование и сверка с кодом: [YOUTRACK_AUDIT.md](YOUTRACK_AUDIT.md). Старые фазы выше сохранены как история плана; новые пункты не означают выполненную реализацию.
