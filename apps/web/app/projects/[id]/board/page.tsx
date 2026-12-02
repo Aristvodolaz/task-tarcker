@@ -13,7 +13,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use, useState, type ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { Select } from '@/components/ui';
+import { ArrowLeftIcon, Badge, GripIcon, PriorityLabel, Select } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
@@ -23,6 +23,13 @@ interface Project {
   key: string;
   name: string;
 }
+
+// Top accent per column. Text labels carry the meaning too, so colour is not the only cue.
+const COLUMN_ACCENT: Record<Status, string> = {
+  TODO: 'bg-[var(--color-text-3)]',
+  IN_PROGRESS: 'bg-[var(--color-warn)]',
+  DONE: 'bg-[var(--color-ok)]',
+};
 
 export default function BoardPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -85,19 +92,33 @@ function BoardView({ projectId }: { projectId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>
-        <Link href={`/projects/${projectId}`} className="text-sm text-[var(--color-accent)] hover:underline">
-          ← Back to list
+      <div className="flex flex-col gap-4">
+        <Link
+          href={`/projects/${projectId}`}
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-[var(--color-text-2)] hover:text-[var(--color-text)]"
+        >
+          <ArrowLeftIcon className="h-4 w-4" />
+          Back to list
         </Link>
-        <h1 className="text-xl font-semibold text-[var(--color-text)]">
-          {project.data ? project.data.name : 'Board'}
-        </h1>
-        <nav className="mt-2 flex gap-4 text-sm">
-          <Link href={`/projects/${projectId}`} className="text-[var(--color-accent)] hover:underline">
-            List
-          </Link>
-          <span className="font-medium text-[var(--color-text)]">Board</span>
-        </nav>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <p className="font-mono text-xs text-[var(--color-text-3)]">{project.data?.key ?? ''}</p>
+            <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
+              {project.data ? project.data.name : 'Board'}
+            </h1>
+          </div>
+          <nav aria-label="Project views" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-1 text-sm">
+            <Link
+              href={`/projects/${projectId}`}
+              className="rounded-[var(--radius-md)] px-3 py-1.5 font-medium text-[var(--color-text-2)] hover:text-[var(--color-text)]"
+            >
+              List
+            </Link>
+            <span aria-current="page" className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-3 py-1.5 font-medium text-[var(--color-text)] shadow-[var(--color-shadow)]">
+              Board
+            </span>
+          </nav>
+        </div>
       </div>
 
       {project.isError ? (
@@ -106,7 +127,7 @@ function BoardView({ projectId }: { projectId: string }) {
         </p>
       ) : null}
       {error ? (
-        <p role="alert" className="text-sm text-[var(--color-danger)]">
+        <p role="alert" className="rounded-[var(--radius-md)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]">
           {error}
         </p>
       ) : null}
@@ -119,8 +140,12 @@ function BoardView({ projectId }: { projectId: string }) {
       <DndContext sensors={sensors} onDragEnd={onDragEnd}>
         <div className="grid gap-4 md:grid-cols-3">
           {STATUSES.map((s) => (
-            <Column key={s} status={s} title={`${STATUS_LABEL[s]} (${byStatus(s).length})`}>
-              {byStatus(s).length === 0 ? <p className="text-xs text-[var(--color-text-muted)]">No issues. Drop here to move.</p> : null}
+            <Column key={s} status={s} title={STATUS_LABEL[s]} count={byStatus(s).length}>
+              {byStatus(s).length === 0 ? (
+                <p className="rounded-[var(--radius-md)] border border-dashed border-[var(--color-border-strong)] px-3 py-6 text-center text-xs text-[var(--color-text-3)]">
+                  No issues. Drop here to move.
+                </p>
+              ) : null}
               {byStatus(s).map((i) => (
                 <IssueCard
                   key={i.id}
@@ -138,17 +163,31 @@ function BoardView({ projectId }: { projectId: string }) {
   );
 }
 
-function Column({ status, title, children }: { status: Status; title: string; children: ReactNode }) {
+function Column({
+  status,
+  title,
+  count,
+  children,
+}: {
+  status: Status;
+  title: string;
+  count: number;
+  children: ReactNode;
+}) {
   const { setNodeRef, isOver } = useDroppable({ id: status });
   return (
     <section
       ref={setNodeRef}
-      aria-label={title}
-      className={`flex min-h-40 flex-col gap-3 rounded-lg border p-3 ${
-        isOver ? 'border-[var(--color-accent)]' : 'border-[var(--color-border)]'
-      } bg-[var(--color-surface-muted)]`}
+      aria-label={`${title} (${count})`}
+      className={`flex min-h-48 flex-col gap-3 overflow-hidden rounded-[var(--radius-lg)] border bg-[var(--color-surface-2)] p-3 transition-colors ${
+        isOver ? 'border-[var(--color-accent)] bg-[var(--color-accent-soft)]' : 'border-[var(--color-border)]'
+      }`}
     >
-      <h2 className="text-sm font-semibold text-[var(--color-text)]">{title}</h2>
+      <span aria-hidden className={`-mx-3 -mt-3 mb-1 h-1 ${COLUMN_ACCENT[status]}`} />
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-sm font-semibold text-[var(--color-text)]">{title}</h2>
+        <Badge>{count}</Badge>
+      </div>
       {children}
     </section>
   );
@@ -171,12 +210,12 @@ function IssueCard({
     <article
       ref={setNodeRef}
       style={style}
-      className={`flex flex-col gap-2 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm ${
+      className={`flex flex-col gap-3 rounded-[var(--radius-md)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm shadow-[var(--color-shadow)] transition-shadow ${
         isDragging ? 'opacity-70 shadow-lg' : ''
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs text-[var(--color-text-muted)]">
+        <span className="font-mono text-xs text-[var(--color-text-3)]">
           {keyPrefix}-{issue.number}
         </span>
         {/* Drag handle only: keeps the card a plain article with a link and a select inside. */}
@@ -184,19 +223,23 @@ function IssueCard({
           type="button"
           aria-label={`Drag ${issue.title}`}
           title="Drag to move"
-          className="-my-2 -mr-2 flex min-h-11 min-w-11 touch-none cursor-grab items-center justify-center rounded text-[var(--color-text-muted)] focus-visible:outline-2 focus-visible:outline-[var(--color-accent)]"
+          className="-my-2 -mr-2 flex min-h-11 min-w-11 touch-none cursor-grab items-center justify-center rounded-[var(--radius-md)] text-[var(--color-text-3)] hover:bg-[var(--color-surface-2)] hover:text-[var(--color-text)]"
           {...attributes}
           {...listeners}
         >
-          ⠿
+          <GripIcon />
         </button>
       </div>
-      <Link href={`/issues/${issue.id}`} className="font-medium text-[var(--color-accent)] hover:underline">
+      <Link
+        href={`/issues/${issue.id}`}
+        className="font-medium leading-snug text-[var(--color-text)] hover:text-[var(--color-accent)] hover:underline"
+      >
         {issue.title}
       </Link>
-      <span className="text-xs text-[var(--color-text-muted)]">
-        {issue.priority} · {assignee ?? 'Unassigned'}
-      </span>
+      <div className="flex items-center justify-between gap-2 text-xs text-[var(--color-text-2)]">
+        <PriorityLabel priority={issue.priority} />
+        <span className="truncate">{assignee ?? 'Unassigned'}</span>
+      </div>
       <Select
         aria-label={`Status of ${issue.title}`}
         value={issue.status}

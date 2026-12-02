@@ -6,7 +6,8 @@ import { useRouter } from 'next/navigation';
 import { use, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
-import { Button, Card, Field, Input } from '@/components/ui';
+import { AuthFrame } from '@/components/auth-frame';
+import { Button, Field, Input } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useSession } from '@/lib/session-store';
 
@@ -56,47 +57,43 @@ export default function InvitePage({ params }: { params: Promise<{ token: string
   });
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-4">
-      <h1 className="mb-4 text-2xl font-semibold text-[var(--color-text)]">Join a workspace</h1>
-      <Card>
-        {preview.isPending ? <p className="text-[var(--color-text-muted)]">Checking invitation…</p> : null}
-        {preview.isError ? (
-          <p role="alert" className="text-[var(--color-danger)]">
-            This invitation is invalid, has already been used, or has expired.
+    <AuthFrame title="Join a workspace">
+      {preview.isPending ? <p className="text-sm text-[var(--color-text-2)]">Checking invitation…</p> : null}
+      {preview.isError ? (
+        <p role="alert" className="text-sm text-[var(--color-danger)]">
+          This invitation is invalid, has already been used, or has expired.
+        </p>
+      ) : null}
+      {preview.data ? (
+        <form
+          className="flex flex-col gap-4"
+          onSubmit={form.handleSubmit((v) => {
+            setServerError(null);
+            accept.mutate(v);
+          })}
+          noValidate
+        >
+          <p className="rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-3 text-sm text-[var(--color-text-2)]">
+            You were invited to <strong className="text-[var(--color-text)]">{preview.data.workspaceName}</strong> as{' '}
+            {preview.data.role === 'ADMIN' ? 'an admin' : 'a member'}, using {preview.data.email}. If you already
+            have an account with this email, enter its password. Otherwise choose a password for a new account.
           </p>
-        ) : null}
-        {preview.data ? (
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={form.handleSubmit((v) => {
-              setServerError(null);
-              accept.mutate(v);
-            })}
-            noValidate
-          >
-            <p className="text-sm text-[var(--color-text-muted)]">
-              You were invited to <strong className="text-[var(--color-text)]">{preview.data.workspaceName}</strong> as{' '}
-              {preview.data.role === 'ADMIN' ? 'an admin' : 'a member'}, using {preview.data.email}.
-              If you already have an account with this email, enter its password. Otherwise choose a password
-              for a new account.
+          <Field label="Your name (new accounts only)" error={form.formState.errors.name?.message}>
+            <Input autoComplete="name" {...form.register('name')} />
+          </Field>
+          <Field label="Password" error={form.formState.errors.password?.message}>
+            <Input type="password" autoComplete="new-password" {...form.register('password')} />
+          </Field>
+          {serverError ? (
+            <p role="alert" className="text-sm text-[var(--color-danger)]">
+              {serverError}
             </p>
-            <Field label="Your name (new accounts only)" error={form.formState.errors.name?.message}>
-              <Input autoComplete="name" {...form.register('name')} />
-            </Field>
-            <Field label="Password" error={form.formState.errors.password?.message}>
-              <Input type="password" autoComplete="new-password" {...form.register('password')} />
-            </Field>
-            {serverError ? (
-              <p role="alert" className="text-sm text-[var(--color-danger)]">
-                {serverError}
-              </p>
-            ) : null}
-            <Button type="submit" disabled={accept.isPending}>
-              Join workspace
-            </Button>
-          </form>
-        ) : null}
-      </Card>
-    </main>
+          ) : null}
+          <Button type="submit" className="mt-1 w-full" disabled={accept.isPending}>
+            Join workspace
+          </Button>
+        </form>
+      ) : null}
+    </AuthFrame>
   );
 }

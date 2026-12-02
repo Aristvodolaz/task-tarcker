@@ -1,12 +1,12 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useForm } from 'react-hook-form';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
-import { Button, Card, Field, Input } from '@/components/ui';
+import { Badge, Button, Card, ChevronRightIcon, Field, Input, PageHeader } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useMyRole } from '@/lib/members';
 
@@ -51,27 +51,39 @@ function ProjectsView() {
     },
   });
 
-  return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-xl font-semibold text-[var(--color-text)]">Projects</h1>
+  const canCreate = role === 'OWNER' || role === 'ADMIN';
 
-      <Card>
-        {projects.isPending ? <p className="text-[var(--color-text-muted)]">Loading projects…</p> : null}
+  return (
+    <div className="flex flex-col gap-8">
+      <PageHeader title="Projects" description="Projects group issues. Each issue gets a number, such as KMS-12." />
+
+      <Card className="p-0">
+        {projects.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Loading projects…</p> : null}
         {projects.isError ? (
-          <p role="alert" className="text-[var(--color-danger)]">
+          <p role="alert" className="p-5 text-sm text-[var(--color-danger)]">
             {projects.error instanceof ApiError ? projects.error.message : 'Could not load projects'}
           </p>
         ) : null}
         {projects.data && projects.data.length === 0 ? (
-          <p className="text-[var(--color-text-muted)]">No projects yet. Create the first one below.</p>
+          <p className="p-5 text-sm text-[var(--color-text-2)]">
+            No projects yet.{canCreate ? ' Create the first one below.' : ' Ask an owner or admin to create one.'}
+          </p>
         ) : null}
         {projects.data && projects.data.length > 0 ? (
           <ul className="divide-y divide-[var(--color-border)]">
             {projects.data.map((p) => (
-              <li key={p.id} className="py-3">
-                <Link href={`/projects/${p.id}`} className="font-medium text-[var(--color-accent)] hover:underline">
-                  <span className="mr-2 font-mono text-xs text-[var(--color-text-muted)]">{p.key}</span>
-                  {p.name}
+              <li key={p.id}>
+                <Link
+                  href={`/projects/${p.id}`}
+                  className="flex items-center justify-between gap-4 px-5 py-4 transition-colors hover:bg-[var(--color-surface-2)]"
+                >
+                  <span className="flex min-w-0 items-center gap-3">
+                    <Badge tone="accent" className="font-mono">
+                      {p.key}
+                    </Badge>
+                    <span className="truncate font-medium text-[var(--color-text)]">{p.name}</span>
+                  </span>
+                  <ChevronRightIcon className="h-4 w-4 shrink-0 text-[var(--color-text-3)]" />
                 </Link>
               </li>
             ))}
@@ -79,30 +91,33 @@ function ProjectsView() {
         ) : null}
       </Card>
 
-      {role === 'OWNER' || role === 'ADMIN' ? (
-      <Card>
-        <h2 className="mb-4 text-base font-semibold text-[var(--color-text)]">New project</h2>
-        <form
-          className="grid gap-4 sm:grid-cols-[8rem_1fr_auto] sm:items-end"
-          onSubmit={form.handleSubmit((v) => create.mutate(v))}
-          noValidate
-        >
-          <Field label="Key" error={form.formState.errors.key?.message}>
-            <Input className="uppercase" {...form.register('key')} />
-          </Field>
-          <Field label="Name" error={form.formState.errors.name?.message}>
-            <Input {...form.register('name')} />
-          </Field>
-          <Button type="submit" disabled={create.isPending}>
-            Create project
-          </Button>
-        </form>
-        {create.isError ? (
-          <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
-            {create.error instanceof ApiError ? create.error.message : 'Could not create project'}
+      {canCreate ? (
+        <Card>
+          <h2 className="text-base font-semibold text-[var(--color-text)]">New project</h2>
+          <p className="mb-5 mt-1 text-sm text-[var(--color-text-2)]">
+            The key is a short code of 2 to 10 letters or digits, used as the prefix of issue numbers.
           </p>
-        ) : null}
-      </Card>
+          <form
+            className="grid gap-4 sm:grid-cols-[9rem_1fr_auto] sm:items-end"
+            onSubmit={form.handleSubmit((v) => create.mutate(v))}
+            noValidate
+          >
+            <Field label="Key" error={form.formState.errors.key?.message}>
+              <Input className="uppercase" {...form.register('key')} />
+            </Field>
+            <Field label="Name" error={form.formState.errors.name?.message}>
+              <Input {...form.register('name')} />
+            </Field>
+            <Button type="submit" disabled={create.isPending}>
+              Create project
+            </Button>
+          </form>
+          {create.isError ? (
+            <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
+              {create.error instanceof ApiError ? create.error.message : 'Could not create project'}
+            </p>
+          ) : null}
+        </Card>
       ) : null}
     </div>
   );

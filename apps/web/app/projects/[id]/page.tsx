@@ -16,7 +16,17 @@ import { use, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
-import { Button, Card, Field, Input, Select } from '@/components/ui';
+import {
+  ArrowLeftIcon,
+  Button,
+  Card,
+  Field,
+  Input,
+  PriorityLabel,
+  SearchIcon,
+  Select,
+  SortIcon,
+} from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
@@ -79,23 +89,27 @@ function ProjectView({ projectId }: { projectId: string }) {
     () => [
       col.accessor('number', {
         header: 'Key',
-        cell: (c) => <span className="font-mono text-xs text-[var(--color-text-muted)]">{key}-{c.getValue()}</span>,
+        cell: (c) => <span className="font-mono text-xs text-[var(--color-text-3)]">{key}-{c.getValue()}</span>,
       }),
       col.accessor('title', {
         header: 'Title',
         cell: (c) => (
-          <Link href={`/issues/${c.row.original.id}`} className="text-[var(--color-accent)] hover:underline">
+          <Link
+            href={`/issues/${c.row.original.id}`}
+            className="font-medium text-[var(--color-text)] hover:text-[var(--color-accent)] hover:underline"
+          >
             {c.getValue()}
           </Link>
         ),
       }),
-      col.accessor('priority', { header: 'Priority' }),
+      col.accessor('priority', { header: 'Priority', cell: (c) => <PriorityLabel priority={c.getValue()} /> }),
       col.accessor('assigneeId', {
         header: 'Assignee',
         enableSorting: false,
         cell: (c) => (
           <Select
             aria-label={`Assignee of ${c.row.original.title}`}
+            className="w-40"
             value={c.getValue() ?? ''}
             onChange={(e) => setAssignee.mutate({ issueId: c.row.original.id, assigneeId: e.target.value || null })}
           >
@@ -113,6 +127,7 @@ function ProjectView({ projectId }: { projectId: string }) {
         cell: (c) => (
           <Select
             aria-label={`Status of ${c.row.original.title}`}
+            className="w-36"
             value={c.getValue()}
             onChange={(e) => setStatus.mutate({ issueId: c.row.original.id, status: e.target.value as Status })}
           >
@@ -167,122 +182,57 @@ function ProjectView({ projectId }: { projectId: string }) {
   }
 
   const rows = table.getRowModel().rows;
+  const hasIssues = (issues.data?.length ?? 0) > 0;
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link href="/projects" className="text-sm text-[var(--color-accent)] hover:underline">
-            ← Projects
-          </Link>
-          <h1 className="text-xl font-semibold text-[var(--color-text)]">
-            {project.data ? (
-              <>
-                <span className="mr-2 font-mono text-sm text-[var(--color-text-muted)]">{project.data.key}</span>
-                {project.data.name}
-              </>
-            ) : (
-              'Loading…'
-            )}
-          </h1>
-          <nav className="mt-2 flex gap-4 text-sm">
-            <span className="font-medium text-[var(--color-text)]">List</span>
-            <Link href={`/projects/${projectId}/board`} className="text-[var(--color-accent)] hover:underline">
+      <div className="flex flex-col gap-4">
+        <Link
+          href="/projects"
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-[var(--color-text-2)] hover:text-[var(--color-text)]"
+        >
+          <ArrowLeftIcon className="h-4 w-4" />
+          Projects
+        </Link>
+        <div className="flex flex-wrap items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight text-[var(--color-text)]">
+              {project.data ? (
+                <>
+                  <span className="rounded-[var(--radius-md)] bg-[var(--color-accent-soft)] px-2 py-0.5 font-mono text-sm text-[var(--color-accent)]">
+                    {project.data.key}
+                  </span>
+                  {project.data.name}
+                </>
+              ) : (
+                'Loading…'
+              )}
+            </h1>
+          </div>
+          <nav aria-label="Project views" className="flex gap-1 rounded-[var(--radius-md)] bg-[var(--color-surface-2)] p-1 text-sm">
+            <span aria-current="page" className="rounded-[var(--radius-md)] bg-[var(--color-surface)] px-3 py-1.5 font-medium text-[var(--color-text)] shadow-[var(--color-shadow)]">
+              List
+            </span>
+            <Link
+              href={`/projects/${projectId}/board`}
+              className="rounded-[var(--radius-md)] px-3 py-1.5 font-medium text-[var(--color-text-2)] hover:text-[var(--color-text)]"
+            >
               Board
             </Link>
           </nav>
         </div>
-        <div className="flex gap-3">
-          <Field label="Search">
-            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search by title" />
-          </Field>
-          <Field label="Status">
-            <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
-              <option value="ALL">All</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-        </div>
       </div>
 
       <Card>
-        {issues.isPending ? <p className="text-[var(--color-text-muted)]">Loading issues…</p> : null}
-        {issues.data && issues.data.length === 0 ? (
-          <p className="text-[var(--color-text-muted)]">No issues match this view.</p>
-        ) : null}
-        {issues.data && issues.data.length > 0 && rows.length === 0 ? (
-          <p className="text-[var(--color-text-muted)]">No issues match the search.</p>
-        ) : null}
-        {rows.length > 0 ? (
-          // Wide tables scroll inside their own box so the page itself never scrolls sideways on phones.
-          <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="text-[var(--color-text-muted)]">
-              {table.getHeaderGroups().map((hg) => (
-                <tr key={hg.id}>
-                  {hg.headers.map((h) => (
-                    <th
-                      key={h.id}
-                      scope="col"
-                      className="py-2 font-medium"
-                      aria-sort={
-                        h.column.getIsSorted() === 'asc' ? 'ascending' : h.column.getIsSorted() === 'desc' ? 'descending' : undefined
-                      }
-                    >
-                      {h.column.getCanSort() ? (
-                        <button
-                          type="button"
-                          className="font-medium hover:underline"
-                          onClick={h.column.getToggleSortingHandler()}
-                        >
-                          {flexRender(h.column.columnDef.header, h.getContext())}
-                          {h.column.getIsSorted() === 'asc' ? ' ▲' : h.column.getIsSorted() === 'desc' ? ' ▼' : ''}
-                        </button>
-                      ) : (
-                        flexRender(h.column.columnDef.header, h.getContext())
-                      )}
-                    </th>
-                  ))}
-                </tr>
-              ))}
-            </thead>
-            <tbody className="divide-y divide-[var(--color-border)]">
-              {rows.map((row) => (
-                <tr key={row.id}>
-                  {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id} className="py-2">
-                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          </div>
-        ) : null}
-        {setStatus.isError ? (
-          <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
-            Could not update status
-          </p>
-        ) : null}
-      </Card>
-
-      <Card>
-        <h2 className="mb-4 text-base font-semibold text-[var(--color-text)]">New issue</h2>
+        <h2 className="text-base font-semibold text-[var(--color-text)]">New issue</h2>
         <form
-          className="flex flex-col gap-4 sm:flex-row sm:items-end"
+          className="mt-4 grid gap-4 sm:grid-cols-[1fr_12rem_auto] sm:items-end"
           onSubmit={form.handleSubmit((v) => createIssue.mutate(v))}
           noValidate
         >
-          <div className="flex-1">
-            <Field label="Title" error={form.formState.errors.title?.message}>
-              <Input {...form.register('title')} />
-            </Field>
-          </div>
+          <Field label="Title" error={form.formState.errors.title?.message}>
+            <Input placeholder="What needs to be done?" {...form.register('title')} />
+          </Field>
           <Field label="Assignee">
             <Select {...form.register('assigneeId')}>
               <option value="">Unassigned</option>
@@ -300,6 +250,96 @@ function ProjectView({ projectId }: { projectId: string }) {
         {createIssue.isError ? (
           <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
             {createIssue.error instanceof ApiError ? createIssue.error.message : 'Could not create issue'}
+          </p>
+        ) : null}
+      </Card>
+
+      <div className="flex flex-wrap items-end gap-3">
+        <div className="relative w-full sm:w-72">
+          <label className="flex flex-col gap-1.5 text-sm">
+            <span className="font-medium text-[var(--color-text)]">Search</span>
+            <span className="relative">
+              <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-3)]" />
+              <Input
+                type="search"
+                placeholder="Search by title"
+                className="pl-9"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </span>
+          </label>
+        </div>
+        <Field label="Status" className="w-44">
+          <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
+            <option value="ALL">All statuses</option>
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+        </Field>
+      </div>
+
+      <Card className="overflow-hidden p-0">
+        {issues.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Loading issues…</p> : null}
+        {issues.data && !hasIssues ? (
+          <p className="p-5 text-sm text-[var(--color-text-2)]">No issues match this view. Add one above.</p>
+        ) : null}
+        {hasIssues && rows.length === 0 ? (
+          <p className="p-5 text-sm text-[var(--color-text-2)]">No issues match the search.</p>
+        ) : null}
+        {rows.length > 0 ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-left text-sm">
+              <thead className="bg-[var(--color-surface-2)] text-xs font-medium text-[var(--color-text-2)]">
+                {table.getHeaderGroups().map((hg) => (
+                  <tr key={hg.id}>
+                    {hg.headers.map((h) => {
+                      const dir = h.column.getIsSorted() || null;
+                      return (
+                        <th
+                          key={h.id}
+                          scope="col"
+                          className="px-4 py-2.5 font-medium"
+                          aria-sort={dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : undefined}
+                        >
+                          {h.column.getCanSort() ? (
+                            <button
+                              type="button"
+                              className="inline-flex items-center gap-1.5 rounded-sm hover:text-[var(--color-text)]"
+                              onClick={h.column.getToggleSortingHandler()}
+                            >
+                              {flexRender(h.column.columnDef.header, h.getContext())}
+                              <SortIcon direction={dir} />
+                            </button>
+                          ) : (
+                            flexRender(h.column.columnDef.header, h.getContext())
+                          )}
+                        </th>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {rows.map((row) => (
+                  <tr key={row.id} className="transition-colors hover:bg-[var(--color-surface-2)]">
+                    {row.getVisibleCells().map((cell) => (
+                      <td key={cell.id} className="px-4 py-3 align-middle">
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
+        {setStatus.isError ? (
+          <p role="alert" className="border-t border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-danger)]">
+            Could not update status
           </p>
         ) : null}
       </Card>
