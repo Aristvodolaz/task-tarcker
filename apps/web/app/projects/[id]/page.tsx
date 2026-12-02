@@ -2,17 +2,24 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  createColumnHelper,
+  flexRender,
+  getCoreRowModel,
+  getFilteredRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type SortingState,
+} from '@tanstack/react-table';
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { use, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
 import { Button, Card, Field, Input, Select } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-
-type Status = 'TODO' | 'IN_PROGRESS' | 'DONE';
-const STATUSES: Status[] = ['TODO', 'IN_PROGRESS', 'DONE'];
-const STATUS_LABEL: Record<Status, string> = { TODO: 'To do', IN_PROGRESS: 'In progress', DONE: 'Done' };
+import { Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
+import { useMembers } from '@/lib/members';
 
 interface Project {
   id: string;
@@ -20,24 +27,12 @@ interface Project {
   name: string;
 }
 
-interface Issue {
-  id: string;
-  number: number;
-  title: string;
-  status: Status;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
-  assigneeId: string | null;
-}
-
-interface Member {
-  userId: string;
-  name: string;
-}
-
 const createIssueSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(200),
   assigneeId: z.string(),
 });
+
+const col = createColumnHelper<Issue>();
 
 export default function ProjectPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -51,6 +46,8 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
 function ProjectView({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
   const [filter, setFilter] = useState<'ALL' | Status>('ALL');
+  const [sorting, setSorting] = useState<SortingState>([{ id: 'number', desc: false }]);
+  const [search, setSearch] = useState('');
 
   const project = useQuery({
     queryKey: ['project', projectId],
@@ -63,7 +60,84 @@ function ProjectView({ projectId }: { projectId: string }) {
       api<Issue[]>(`/projects/${projectId}/issues${filter === 'ALL' ? '' : `?status=${filter}`}`),
   });
 
-  const members = useQuery({ queryKey: ['members'], queryFn: () => api<Member[]>('/members') });
+  const members = useMembers();
+  const key = project.data?.key ?? '';
+
+  const setAssignee = useMutation({
+    mutationFn: ({ issueId, assigneeId }: { issueId: string; assigneeId: string | null }) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ assigneeId }) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
+  });
+
+  const setStatus = useMutation({
+    mutationFn: ({ issueId, status }: { issueId: string; status: Status }) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
+  });
+
+  const columns = useMemo(
+    () => [
+      col.accessor('number', {
+        header: 'Key',
+        cell: (c) => <span className="font-mono text-xs text-[var(--color-text-muted)]">{key}-{c.getValue()}</span>,
+      }),
+      col.accessor('title', {
+        header: 'Title',
+        cell: (c) => (
+          <Link href={`/issues/${c.row.original.id}`} className="text-[var(--color-accent)] hover:underline">
+            {c.getValue()}
+          </Link>
+        ),
+      }),
+      col.accessor('priority', { header: 'Priority' }),
+      col.accessor('assigneeId', {
+        header: 'Assignee',
+        enableSorting: false,
+        cell: (c) => (
+          <Select
+            aria-label={`Assignee of ${c.row.original.title}`}
+            value={c.getValue() ?? ''}
+            onChange={(e) => setAssignee.mutate({ issueId: c.row.original.id, assigneeId: e.target.value || null })}
+          >
+            <option value="">Unassigned</option>
+            {members.data?.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.name}
+              </option>
+            ))}
+          </Select>
+        ),
+      }),
+      col.accessor('status', {
+        header: 'Status',
+        cell: (c) => (
+          <Select
+            aria-label={`Status of ${c.row.original.title}`}
+            value={c.getValue()}
+            onChange={(e) => setStatus.mutate({ issueId: c.row.original.id, status: e.target.value as Status })}
+          >
+            {STATUSES.map((s) => (
+              <option key={s} value={s}>
+                {STATUS_LABEL[s]}
+              </option>
+            ))}
+          </Select>
+        ),
+      }),
+    ],
+    [key, members.data],
+  );
+
+  const table = useReactTable({
+    data: issues.data ?? [],
+    columns,
+    state: { sorting, globalFilter: search },
+    onSortingChange: setSorting,
+    onGlobalFilterChange: setSearch,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+  });
 
   const form = useForm({
     resolver: zodResolver(createIssueSchema),
@@ -82,18 +156,6 @@ function ProjectView({ projectId }: { projectId: string }) {
     },
   });
 
-  const setAssignee = useMutation({
-    mutationFn: ({ issueId, assigneeId }: { issueId: string; assigneeId: string | null }) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ assigneeId }) }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
-  });
-
-  const setStatus = useMutation({
-    mutationFn: ({ issueId, status }: { issueId: string; status: Status }) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
-  });
-
   if (project.isError) {
     return (
       <p role="alert" className="text-[var(--color-danger)]">
@@ -104,9 +166,11 @@ function ProjectView({ projectId }: { projectId: string }) {
     );
   }
 
+  const rows = table.getRowModel().rows;
+
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link href="/projects" className="text-sm text-[var(--color-accent)] hover:underline">
             ← Projects
@@ -121,17 +185,28 @@ function ProjectView({ projectId }: { projectId: string }) {
               'Loading…'
             )}
           </h1>
+          <nav className="mt-2 flex gap-4 text-sm">
+            <span className="font-medium text-[var(--color-text)]">List</span>
+            <Link href={`/projects/${projectId}/board`} className="text-[var(--color-accent)] hover:underline">
+              Board
+            </Link>
+          </nav>
         </div>
-        <Field label="Status">
-          <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
-            <option value="ALL">All</option>
-            {STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABEL[s]}
-              </option>
-            ))}
-          </Select>
-        </Field>
+        <div className="flex gap-3">
+          <Field label="Search">
+            <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Title" />
+          </Field>
+          <Field label="Status">
+            <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
+              <option value="ALL">All</option>
+              {STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABEL[s]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
       </div>
 
       <Card>
@@ -139,60 +214,55 @@ function ProjectView({ projectId }: { projectId: string }) {
         {issues.data && issues.data.length === 0 ? (
           <p className="text-[var(--color-text-muted)]">No issues match this view.</p>
         ) : null}
-        {issues.data && issues.data.length > 0 ? (
+        {issues.data && issues.data.length > 0 && rows.length === 0 ? (
+          <p className="text-[var(--color-text-muted)]">No issues match the search.</p>
+        ) : null}
+        {rows.length > 0 ? (
+          // Wide tables scroll inside their own box so the page itself never scrolls sideways on phones.
+          <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="text-[var(--color-text-muted)]">
-              <tr>
-                <th className="py-2 font-medium">Key</th>
-                <th className="py-2 font-medium">Title</th>
-                <th className="py-2 font-medium">Priority</th>
-                <th className="py-2 font-medium">Assignee</th>
-                <th className="py-2 font-medium">Status</th>
-              </tr>
+              {table.getHeaderGroups().map((hg) => (
+                <tr key={hg.id}>
+                  {hg.headers.map((h) => (
+                    <th
+                      key={h.id}
+                      scope="col"
+                      className="py-2 font-medium"
+                      aria-sort={
+                        h.column.getIsSorted() === 'asc' ? 'ascending' : h.column.getIsSorted() === 'desc' ? 'descending' : undefined
+                      }
+                    >
+                      {h.column.getCanSort() ? (
+                        <button
+                          type="button"
+                          className="font-medium hover:underline"
+                          onClick={h.column.getToggleSortingHandler()}
+                        >
+                          {flexRender(h.column.columnDef.header, h.getContext())}
+                          {h.column.getIsSorted() === 'asc' ? ' ▲' : h.column.getIsSorted() === 'desc' ? ' ▼' : ''}
+                        </button>
+                      ) : (
+                        flexRender(h.column.columnDef.header, h.getContext())
+                      )}
+                    </th>
+                  ))}
+                </tr>
+              ))}
             </thead>
             <tbody className="divide-y divide-[var(--color-border)]">
-              {issues.data.map((i) => (
-                <tr key={i.id}>
-                  <td className="py-2 font-mono text-xs text-[var(--color-text-muted)]">
-                    {project.data?.key}-{i.number}
-                  </td>
-                  <td className="py-2">
-                    <Link href={`/issues/${i.id}`} className="text-[var(--color-accent)] hover:underline">
-                      {i.title}
-                    </Link>
-                  </td>
-                  <td className="py-2">{i.priority}</td>
-                  <td className="py-2">
-                    <Select
-                      aria-label={`Assignee of ${i.title}`}
-                      value={i.assigneeId ?? ''}
-                      onChange={(e) => setAssignee.mutate({ issueId: i.id, assigneeId: e.target.value || null })}
-                    >
-                      <option value="">Unassigned</option>
-                      {members.data?.map((m) => (
-                        <option key={m.userId} value={m.userId}>
-                          {m.name}
-                        </option>
-                      ))}
-                    </Select>
-                  </td>
-                  <td className="py-2">
-                    <Select
-                      aria-label={`Status of ${i.title}`}
-                      value={i.status}
-                      onChange={(e) => setStatus.mutate({ issueId: i.id, status: e.target.value as Status })}
-                    >
-                      {STATUSES.map((s) => (
-                        <option key={s} value={s}>
-                          {STATUS_LABEL[s]}
-                        </option>
-                      ))}
-                    </Select>
-                  </td>
+              {rows.map((row) => (
+                <tr key={row.id}>
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id} className="py-2">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
+                  ))}
                 </tr>
               ))}
             </tbody>
           </table>
+          </div>
         ) : null}
         {setStatus.isError ? (
           <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">

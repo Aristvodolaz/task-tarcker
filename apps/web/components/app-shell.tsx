@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useSession } from '@/lib/session-store';
 import { Button } from './ui';
 
@@ -13,10 +13,17 @@ export function AppShell({ children }: { children: ReactNode }) {
   const user = useSession((s) => s.user);
   const tenant = useSession((s) => s.tenant);
   const clear = useSession((s) => s.clear);
+  // During hydration the store reports its server snapshot (no token), which would redirect a valid
+  // session on every reload. Redirect only after mount, when the stored token is visible.
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
-    if (!token) router.replace('/login');
-  }, [token, router]);
+    setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    if (mounted && !token) router.replace('/login');
+  }, [mounted, token, router]);
 
   if (!token) return null;
 

@@ -12,8 +12,10 @@
     "e2e": "pnpm --dir ../api build && pnpm build && playwright test"
   },
   "dependencies": {
+    "@dnd-kit/core": "6.3.1",
     "@hookform/resolvers": "5.2.2",
     "@tanstack/react-query": "5.90.2",
+    "@tanstack/react-table": "8.21.3",
     "next": "15.5.15",
     "react": "19.1.10",
     "react-dom": "19.1.10",
