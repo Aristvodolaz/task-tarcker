@@ -22,3 +22,4 @@ See [docs/HANDOFF.md](docs/HANDOFF.md) for the Windows steps without Docker.
 - [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), [AGENTS.md](AGENTS.md), [CLAUDE.md](CLAUDE.md)
 - [docs/adr/](docs/adr/) — architecture decisions
 - [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) — limits and open security items
+# task-tarcker
