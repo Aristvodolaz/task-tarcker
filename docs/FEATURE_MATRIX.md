@@ -44,7 +44,7 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 30 | Microsoft Teams notifications | Blocked | No tenant/webhook |
 | 31 | Сортировка и поиск в таблице задач | Verified | Playwright phase3: сортировка по заголовку (aria-sort, по возрастанию и убыванию), поиск по названию |
 | 32 | Адаптивность: нет горизонтального скролла страницы на 375px | Verified (basic) | Playwright phase3 на Pixel 5; широкая таблица скроллится внутри своего блока |
-| 33 | Русский интерфейс, ошибки и даты | Функционально проверено; a11y частично | ADR-0010; сборка и 10/10 функциональных E2E проходят; полный E2E 11/12 из-за mobile axe на таблице участников |
-| 34 | Полное редактирование карточки (title/description/priority) | Готово: API и UI, E2E r1-01 desktop/mobile | Описание показывается, ключ вида CARD-1; пустое название отклоняется; R1-01 в CLAUDE_BACKLOG.md |
-| 35 | Срок задачи и просрочка (R1-03) | Частично: API и UI, unit/API тесты | E2E r1-03 не зелёный (флейк клика, KNOWN_ISSUES); ADR-0011 |
-| 35 | Продуктовый аудит относительно YouTrack | Выполнен (документ) | YOUTRACK_AUDIT.md: исходники и официальные источники, 2026-12-02; CLAUDE_BACKLOG.md: чекбоксы и приёмка |
+| 33 | Русский интерфейс, ошибки и даты | Проверено для базовых сценариев | Повторный аудит a3f7299: базовые E2E и axe desktop/mobile проходят; полный основной набор 14/16, сбои R1-03 |
+| 34 | Редактирование карточки (title/description/priority), ссылка по ключу | Частично: редактирование проверено, ссылка отсутствует | 2f28a01; r1-01 desktop/mobile и API проходят; KEY-number пока текст; C01 в YOUTRACK_IMPLEMENTATION_PLAN.md |
+| 35 | Срок задачи и просрочка (R1-03) | Частично, найдены дефекты | a3f7299; 43/43 API/unit проходят, но нет тестов комбинаций фильтров и невалидного месяца; R1-03 E2E desktop/mobile зависают |
+| 36 | Продуктовый аудит относительно YouTrack | Повторно выполнен | Сверка 2f28a01/a3f7299; YOUTRACK_AUDIT.md, CLAUDE_BACKLOG.md, YOUTRACK_IMPLEMENTATION_PLAN.md |

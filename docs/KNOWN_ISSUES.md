@@ -16,16 +16,12 @@
 - `issues.service.create` checks the project before the transaction; a project deleted in between would fail with a database error rather than 404. No project delete exists yet, so this cannot occur today.
 - Роли проверяются на приглашениях (ADR-0007), создании проекта, смене роли и удалении участника (ADR-0008). Любой участник может создавать и менять задачи и назначать исполнителей — это принятое правило, а не пробел.
 - **Наблюдение:** браузер помечает ответ `DELETE /api/members/:id` как `ERR_ABORTED`, хотя сервер вернул 204 и интерфейс обновился. Причина не выяснена. Тест ждёт ответ и проверяет 204; фильтр в `e2e/helpers.ts` исключает такой обрыв только для DELETE. Расследовать при следующем изменении сетевого слоя.
-- UI на английском языке (как во всём интерфейсе). Документы — на русском в новых разделах; старые документы частично на английском.
 - Invitation links are bearer credentials. A forwarded link can be used by whoever receives it, until it is accepted or expires. Pending invitations cannot be revoked yet.
 - No rate limit on invitation acceptance (password check on existing accounts).
-- Issue updates are not recorded in any history table.
-- Registration creates a new workspace only; there is no way to join an existing one yet.
 
 ## Product gaps
-- No assignee picker in the UI (API accepts `assigneeId`).
 - No rich text, attachments, notifications, full-text search.
-- UI controls are hand-written, not Radix/shadcn; keyboard and screen-reader behaviour is not audited.
+- UI controls are hand-written, not Radix/shadcn. Axe проходит на основных экранах desktop/mobile; полноценная проверка клавиатуры и скринридера остаётся открытой (R2-11).
 - Dark theme: проверен только фон body в E2E; визуального ревью нет.
 
 ## Phase 3 (открыто)
@@ -35,8 +31,8 @@
 - **Radix/shadcn (T3.1) и Tiptap (T3.4)** не сделаны. Таблица не виртуализирована (T3.3).
 
 ## Testing gaps
-- Playwright ran only on Chromium, at 1280×800 (desktop) and 375×812 (mobile). No Firefox or WebKit. No visual regression. No axe accessibility scan.
-- No unit tests for pure helpers beyond what the integration suite covers.
+- Playwright ran only on Chromium, at 1280×800 (desktop) and 375×812 (mobile). No Firefox or WebKit. No visual regression. Axe desktop/mobile проходят; это не полный ручной аудит доступности.
+- Добавлены unit-тесты due-date (4); крайние случаи несуществующего месяца/дня пока не покрыты.
 - No load test (k6 not run).
 - No CI pipeline yet; checks are run manually with `pnpm test` and `pnpm --filter @komus/web e2e`.
 
@@ -45,12 +41,10 @@ LDAP/AD, SAML/OIDC, Telegram, Slack, Microsoft Teams — no test accounts or inf
 
 ## Аудит 2026-12-02
 
-- Карточка задачи не показывает description и не редактирует title/description/priority, хотя API поддерживает их (R1-01).
 - Списки задач, комментариев и истории не ограничены пагинацией (R1-04).
 - Снимок для истории обновления читается до транзакции; конкурентные изменения не защищены версией (R1-09).
 - Некоторые update используют только id после предварительной tenant-проверки; прямой обход не доказан, но правило tenantId в каждом запросе не соблюдено (R1-10).
 - Нет UI-обработки ряда ошибок комментариев/истории/назначения (R1-08).
-- PRD и старые разделы этого файла содержат устаревшие пробелы относительно ролей, приглашений, назначений и истории; требуется сверка A04.
 - Подробности и критерии исправлений: [YOUTRACK_AUDIT.md](YOUTRACK_AUDIT.md), [CLAUDE_BACKLOG.md](CLAUDE_BACKLOG.md).
 
 - Playwright использует reuseExistingServer=true: старый Next.js на 3000 может показывать предыдущую сборку даже после next build. В текущем прогоне обнаружен английский интерфейс; перед повтором перезапущен только подтверждённый Next.js-процесс этого проекта. Для CI нужен управляемый свежий сервер (R1-13).
@@ -58,3 +52,14 @@ LDAP/AD, SAML/OIDC, Telegram, Slack, Microsoft Teams — no test accounts or inf
 - **Mobile axe, 2026-12-02:** таблица участников (`apps/web/app/members/page.tsx`, контейнер `.overflow-x-auto`) не имеет клавиатурного доступа к прокрутке: `scrollable-region-focusable`, serious. Финальный E2E 11/12; функциональные сценарии проходят. Исправлено 2026-12-02: контейнеры таблиц получили role=region, aria-label и tabIndex=0; mobile axe проходит. Полная доступность остаётся в R2-11.
 
 - **Клик на desktop, 2026-12-02 (R1-03):** `r1-03-due-date.spec.ts` падает на `locator.click`/`check` (после «performing click action» за 60 с), включая «Добавить задачу» и чекбокс «Только просроченные». Тот же механизм, что в Phase 3; причина не найдена. Нельзя закрывать R1-03 до зелёного прогона.
+
+## Повторное ревью Claude — a3f7299, 2026-12-02
+
+- **P1 / C02: невалидные даты.** due-date.ts:10 вызывает RangeError для 2026-13-01, 2026-00-10, 2026-12-32. Воспроизведено прямым вызовом скомпилированного модуля. Проверять валидность до toISOString и добавить POST/PATCH проверки ожидаемого 400.
+- **P1 / C02: пересечение фильтров.** IssuesService.list перезаписывает status условием not DONE при overdue=true. Запрос DONE+overdue не должен возвращать открытые задачи, TODO+overdue — задачи IN_PROGRESS. Исправить пересечение и добавить матричный API-тест.
+- **R1-03 повторно не принят:** текущий E2E 14/16; desktop/mobile зависают на checkbox.check «Только просроченные» (r1-03:51). Причина не доказана; проверить стабильность ссылки data в TanStack при смене queryKey. Диагностический тест не считать приёмкой.
+- **P2 / C02:** r1-03 после закрытия задачи ожидает текст поиска вместо существующего пустого состояния фильтра. Этот участок не достигнут в текущем прогоне из-за зависания, но расхождение подтверждено кодом.
+- **P2 / C01:** ключ KEY-number — обычный текст, нет перехода/ссылки по ключу; при сохранении карточки не инвалидируются кеши issues/board; «Отмена» доступна во время отправленного save и не отменяет серверную запись. Уточнить UX и покрыть сценариями.
+- **Срок после полуночи:** isOverdue меняется только при новом запросе; фонового обновления на границе дня нет, refetchOnWindowFocus выключен. Требуется определённая политика актуализации.
+
+Выполненные пункты: plain-text карточка и прокрутка таблиц исправлены в 2f28a01, подтверждены текущими E2E/axe desktop/mobile. Детальные исправления и последующая реализация: YOUTRACK_IMPLEMENTATION_PLAN.md.
