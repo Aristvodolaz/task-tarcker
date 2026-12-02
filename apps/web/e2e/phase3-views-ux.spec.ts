@@ -86,6 +86,8 @@ test('list sorting and search, board status and drag, dark theme', async ({ page
     await expect(
       page.getByRole('region', { name: /^Done \(1\)$/ }).getByRole('article').filter({ hasText: 'Alpha task' }),
     ).toBeVisible();
+    // Let the invalidation refetch finish first; reloading mid-request aborts it and shows as a failure.
+    await page.waitForLoadState('networkidle');
     await page.reload();
     await expect(
       page.getByRole('region', { name: /^Done \(1\)$/ }).getByRole('article').filter({ hasText: 'Alpha task' }),
