@@ -291,7 +291,7 @@ function ProjectView({ projectId }: { projectId: string }) {
           <p className="p-5 text-sm text-[var(--color-text-2)]">По вашему запросу задачи не найдены.</p>
         ) : null}
         {rows.length > 0 ? (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Список задач" tabIndex={0}>
             <table className="w-full min-w-[40rem] text-left text-sm">
               <thead className="bg-[var(--color-surface-2)] text-xs font-medium text-[var(--color-text-2)]">
                 {table.getHeaderGroups().map((hg) => (

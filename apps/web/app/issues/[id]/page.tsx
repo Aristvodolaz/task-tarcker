@@ -14,15 +14,27 @@ import {
   Button,
   Card,
   Field,
+  Input,
   PriorityLabel,
   Select,
   Textarea,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
+import {
+  Issue,
+  PRIORITIES,
+  PRIORITY_LABEL,
+  Priority,
+  Status,
+  STATUS_LABEL,
+} from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
-type Status = 'TODO' | 'IN_PROGRESS' | 'DONE';
-const STATUS_LABEL: Record<Status, string> = { TODO: 'К выполнению', IN_PROGRESS: 'В работе', DONE: 'Готово' };
+interface Project {
+  id: string;
+  key: string;
+}
+
 const FIELD_LABEL: Record<string, string> = {
   title: 'Название задачи',
   description: 'Описание',
@@ -30,16 +42,6 @@ const FIELD_LABEL: Record<string, string> = {
   priority: 'Приоритет',
   assigneeId: 'Исполнитель',
 };
-
-interface Issue {
-  id: string;
-  number: number;
-  title: string;
-  status: Status;
-  priority: string;
-  assigneeId: string | null;
-  projectId: string;
-}
 
 interface Comment {
   id: string;
@@ -57,6 +59,13 @@ interface Activity {
 }
 
 const commentSchema = z.object({ body: z.string().trim().min(1, 'Комментарий не может быть пустым').max(5000, 'Не более 5000 символов') });
+
+const editSchema = z.object({
+  title: z.string().trim().min(1, 'Название не может быть пустым').max(200, 'Не более 200 символов'),
+  description: z.string().max(20000, 'Не более 20000 символов'),
+  priority: z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']),
+});
+type EditValues = z.infer<typeof editSchema>;
 
 export default function IssuePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -84,6 +93,40 @@ function IssueView({ issueId }: { issueId: string }) {
 
   const form = useForm({ resolver: zodResolver(commentSchema), defaultValues: { body: '' } });
 
+  const project = useQuery({
+    queryKey: ['project', issue.data?.projectId],
+    queryFn: () => api<Project>(`/projects/${issue.data?.projectId}`),
+    enabled: Boolean(issue.data?.projectId),
+  });
+
+  const [editing, setEditing] = useState(false);
+  const edit = useForm<EditValues>({
+    resolver: zodResolver(editSchema),
+    defaultValues: { title: '', description: '', priority: 'MEDIUM' },
+  });
+
+  const save = useMutation({
+    mutationFn: (v: EditValues) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify(v) }),
+    onSuccess: () => {
+      setEditing(false);
+      void qc.invalidateQueries({ queryKey: ['issue', issueId] });
+      void qc.invalidateQueries({ queryKey: ['activity', issueId] });
+    },
+  });
+
+  const startEditing = () => {
+    if (!issue.data) return;
+    edit.reset({ title: issue.data.title, description: issue.data.description, priority: issue.data.priority });
+    save.reset();
+    setEditing(true);
+  };
+
+  const cancelEditing = () => {
+    setEditing(false);
+    save.reset();
+  };
+
   const update = useMutation({
     mutationFn: (patch: Partial<Pick<Issue, 'status' | 'assigneeId'>>) =>
       api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
@@ -109,7 +152,7 @@ function IssueView({ issueId }: { issueId: string }) {
 
   const describe = (field: string, value: unknown) => {
     if (field === 'status') return STATUS_LABEL[value as Status] ?? String(value);
-    if (field === 'priority') return ({ LOW: 'Низкий', MEDIUM: 'Средний', HIGH: 'Высокий', URGENT: 'Срочный' } as Record<string, string>)[String(value)] ?? '—';
+    if (field === 'priority') return PRIORITY_LABEL[value as Priority] ?? '—';
     if (field === 'assigneeId') return nameOf(value as string | null);
     return value === '' || value === null || value === undefined ? '—' : String(value);
   };
@@ -136,7 +179,9 @@ function IssueView({ issueId }: { issueId: string }) {
 
       <div className="min-w-0">
         {issue.data ? (
-          <p className="font-mono text-xs text-[var(--color-text-3)]">#{issue.data.number}</p>
+          <p className="font-mono text-xs text-[var(--color-text-3)]">
+            {project.data ? `${project.data.key}-${issue.data.number}` : `#${issue.data.number}`}
+          </p>
         ) : null}
         <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
           {issue.data ? issue.data.title : 'Загрузка…'}
@@ -145,6 +190,57 @@ function IssueView({ issueId }: { issueId: string }) {
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_17rem]">
         <div className="flex min-w-0 flex-col gap-6">
+          <Card>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <h2 className="text-base font-semibold text-[var(--color-text)]">Описание</h2>
+              {issue.data && !editing ? (
+                <Button variant="secondary" onClick={startEditing}>
+                  Изменить задачу
+                </Button>
+              ) : null}
+            </div>
+            {editing ? (
+              <form
+                className="mt-4 flex flex-col gap-4"
+                onSubmit={edit.handleSubmit((v) => save.mutate(v))}
+                noValidate
+              >
+                <Field label="Название задачи" error={edit.formState.errors.title?.message}>
+                  <Input {...edit.register('title')} />
+                </Field>
+                <Field label="Описание" error={edit.formState.errors.description?.message}>
+                  <Textarea rows={8} {...edit.register('description')} />
+                </Field>
+                <Field label="Приоритет">
+                  <Select {...edit.register('priority')}>
+                    {PRIORITIES.map((p) => (
+                      <option key={p} value={p}>
+                        {PRIORITY_LABEL[p]}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                {save.isError ? (
+                  <p role="alert" className="text-sm text-[var(--color-danger)]">
+                    {save.error instanceof ApiError ? save.error.message : 'Не удалось сохранить задачу'}
+                  </p>
+                ) : null}
+                <div className="flex justify-end gap-2">
+                  <Button type="button" variant="secondary" onClick={cancelEditing}>
+                    Отмена
+                  </Button>
+                  <Button type="submit" disabled={save.isPending}>
+                    Сохранить
+                  </Button>
+                </div>
+              </form>
+            ) : (
+              <p className="mt-3 whitespace-pre-wrap text-sm text-[var(--color-text)]">
+                {issue.data?.description || 'Описания нет.'}
+              </p>
+            )}
+          </Card>
+
           <Card>
             <h2 className="text-base font-semibold text-[var(--color-text)]">Комментарии</h2>
             {comments.data && comments.data.length === 0 ? (

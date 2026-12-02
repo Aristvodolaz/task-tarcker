@@ -8,12 +8,24 @@ export const STATUS_LABEL: Record<Status, string> = {
   DONE: 'Готово',
 };
 
+export type Priority = 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+
+export const PRIORITIES: Priority[] = ['LOW', 'MEDIUM', 'HIGH', 'URGENT'];
+
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  LOW: 'Низкий',
+  MEDIUM: 'Средний',
+  HIGH: 'Высокий',
+  URGENT: 'Срочный',
+};
+
 export interface Issue {
   id: string;
   number: number;
   title: string;
+  description: string;
   status: Status;
-  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT';
+  priority: Priority;
   assigneeId: string | null;
   projectId: string;
 }

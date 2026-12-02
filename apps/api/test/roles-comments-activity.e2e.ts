@@ -264,3 +264,47 @@ describe('комментарии', () => {
     await http().get(`/api/issues/${issue.id}/comments`).set(auth(b.accessToken)).expect(404);
   });
 });
+
+describe('редактирование карточки', () => {
+  it('сохраняет название, описание и приоритет и пишет каждое изменение в журнал', async () => {
+    const owner = await registerWorkspace('Карточка', 'owner@card.test');
+    const { issue } = await makeIssue(owner.accessToken);
+
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ title: 'Новое название', description: 'Подробности\nвторая строка', priority: 'URGENT' })
+      .expect(200);
+
+    const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
+    expect(got.body).toMatchObject({
+      title: 'Новое название',
+      description: 'Подробности\nвторая строка',
+      priority: 'URGENT',
+    });
+
+    const activity = await http()
+      .get(`/api/issues/${issue.id}/activity`)
+      .set(auth(owner.accessToken))
+      .expect(200);
+    expect(activity.body[1].changes).toEqual({
+      title: { from: 'Задача', to: 'Новое название' },
+      description: { from: '', to: 'Подробности\nвторая строка' },
+      priority: { from: 'MEDIUM', to: 'URGENT' },
+    });
+  });
+
+  it('отклоняет пустое название и не меняет задачу', async () => {
+    const owner = await registerWorkspace('Карточка Б', 'owner@card-b.test');
+    const { issue } = await makeIssue(owner.accessToken);
+
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ title: '   ' })
+      .expect(400);
+
+    const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
+    expect(got.body.title).toBe('Задача');
+  });
+});

@@ -55,4 +55,4 @@ LDAP/AD, SAML/OIDC, Telegram, Slack, Microsoft Teams — no test accounts or inf
 
 - Playwright использует reuseExistingServer=true: старый Next.js на 3000 может показывать предыдущую сборку даже после next build. В текущем прогоне обнаружен английский интерфейс; перед повтором перезапущен только подтверждённый Next.js-процесс этого проекта. Для CI нужен управляемый свежий сервер (R1-13).
 
-- **Mobile axe, 2026-12-02:** таблица участников (`apps/web/app/members/page.tsx`, контейнер `.overflow-x-auto`) не имеет клавиатурного доступа к прокрутке: `scrollable-region-focusable`, serious. Финальный E2E 11/12; функциональные сценарии проходят. Исправление и повтор axe — R2-11, до признания интерфейса полностью доступным.
+- **Mobile axe, 2026-12-02:** таблица участников (`apps/web/app/members/page.tsx`, контейнер `.overflow-x-auto`) не имеет клавиатурного доступа к прокрутке: `scrollable-region-focusable`, serious. Финальный E2E 11/12; функциональные сценарии проходят. Исправлено 2026-12-02: контейнеры таблиц получили role=region, aria-label и tabIndex=0; mobile axe проходит. Полная доступность остаётся в R2-11.

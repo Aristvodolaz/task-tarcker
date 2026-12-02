@@ -110,7 +110,7 @@ function MembersView() {
           </p>
         ) : null}
         {members.data ? (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" role="region" aria-label="Список участников" tabIndex={0}>
             <table className="w-full min-w-[36rem] text-left text-sm">
               <thead className="bg-[var(--color-surface-2)] text-xs uppercase tracking-wide text-[var(--color-text-2)]">
                 <tr>

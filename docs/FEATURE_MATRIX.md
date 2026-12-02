@@ -45,5 +45,5 @@ Legend: **Verified** = automated tests pass and was exercised in the running app
 | 31 | Сортировка и поиск в таблице задач | Verified | Playwright phase3: сортировка по заголовку (aria-sort, по возрастанию и убыванию), поиск по названию |
 | 32 | Адаптивность: нет горизонтального скролла страницы на 375px | Verified (basic) | Playwright phase3 на Pixel 5; широкая таблица скроллится внутри своего блока |
 | 33 | Русский интерфейс, ошибки и даты | Функционально проверено; a11y частично | ADR-0010; сборка и 10/10 функциональных E2E проходят; полный E2E 11/12 из-за mobile axe на таблице участников |
-| 34 | Полное редактирование карточки (title/description/priority) | Частично: API | UI отсутствует; R1-01 в CLAUDE_BACKLOG.md |
+| 34 | Полное редактирование карточки (title/description/priority) | Готово: API и UI, E2E r1-01 desktop/mobile | Описание показывается, ключ вида CARD-1; пустое название отклоняется; R1-01 в CLAUDE_BACKLOG.md |
 | 35 | Продуктовый аудит относительно YouTrack | Выполнен (документ) | YOUTRACK_AUDIT.md: исходники и официальные источники, 2026-12-02; CLAUDE_BACKLOG.md: чекбоксы и приёмка |
