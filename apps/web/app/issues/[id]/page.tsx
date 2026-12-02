@@ -28,6 +28,7 @@ import {
   Status,
   STATUS_LABEL,
   formatDay,
+  OVERDUE_REFRESH,
 } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
@@ -85,7 +86,11 @@ function IssueView({ issueId }: { issueId: string }) {
   const members = useMembers();
   const [error, setError] = useState<string | null>(null);
 
-  const issue = useQuery({ queryKey: ['issue', issueId], queryFn: () => api<Issue>(`/issues/${issueId}`) });
+  const issue = useQuery({
+    queryKey: ['issue', issueId],
+    queryFn: () => api<Issue>(`/issues/${issueId}`),
+    ...OVERDUE_REFRESH,
+  });
   const comments = useQuery({
     queryKey: ['comments', issueId],
     queryFn: () => api<Comment[]>(`/issues/${issueId}/comments`),

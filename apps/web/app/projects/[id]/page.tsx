@@ -29,7 +29,7 @@ import {
   SortIcon,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { formatDay, Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
+import { formatDay, Issue, OVERDUE_REFRESH, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
 interface Project {
@@ -78,6 +78,7 @@ function ProjectView({ projectId }: { projectId: string }) {
       const qs = params.toString();
       return api<Issue[]>(`/projects/${projectId}/issues${qs ? `?${qs}` : ''}`);
     },
+    ...OVERDUE_REFRESH,
   });
 
   const members = useMembers();

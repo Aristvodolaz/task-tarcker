@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { isValidDay } from './due-date';
 
 // YYYY-MM-DD; null clears the due date.
-const dueDate = z.string().refine(isValidDay, 'Некорректная дата').nullable();
+const dueDate = z.string().refine(isValidDay, 'Invalid date').nullable();
 
 const status = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 const priority = z.enum(['LOW', 'MEDIUM', 'HIGH', 'URGENT']);

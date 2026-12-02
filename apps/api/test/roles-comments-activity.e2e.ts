@@ -362,11 +362,13 @@ describe('срок задачи', () => {
   it('отклоняет несуществующую дату (месяц 13) с 400 и не меняет задачу', async () => {
     const owner = await registerWorkspace('Срок невалидная', 'owner@due-bad.test');
     const { issue } = await makeIssue(owner.accessToken);
-    await http()
+    const bad = await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
       .send({ dueDate: '2026-13-01' })
       .expect(400);
+    // Web translates this key at its boundary (ADR-0010); the API keeps English.
+    expect(JSON.stringify(bad.body)).toContain('Invalid date');
     const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
     expect(got.body.dueDate).toBeNull();
   });

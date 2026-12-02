@@ -36,11 +36,12 @@ const FIELD_LABELS: Record<string, string> = {
   workspaceName: 'Название пространства', workspaceSlug: 'Рабочее пространство',
   key: 'Ключ проекта', title: 'Название задачи', description: 'Описание',
   body: 'Комментарий', status: 'Статус', priority: 'Приоритет',
-  assigneeId: 'Исполнитель', role: 'Роль', token: 'Приглашение',
+  assigneeId: 'Исполнитель', role: 'Роль', token: 'Приглашение', dueDate: 'Срок',
 };
 
 function translateError(message: string, fallback: string): string {
   if (ERROR_MESSAGES[message]) return ERROR_MESSAGES[message];
+  if (message === 'Invalid date') return 'Укажите существующую дату';
   const projectKey = /^Project key (.+) already exists$/.exec(message);
   if (projectKey) return `Проект с ключом ${projectKey[1]} уже существует`;
   const minimum = /^String must contain at least (\d+) character\(s\)$/.exec(message);

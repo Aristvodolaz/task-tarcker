@@ -46,6 +46,15 @@ test('due date: set, overdue badge and filter, closed issue not overdue, clear',
   await expect(page.getByText('Просрочено', { exact: true })).toBeVisible();
   await expect(page.getByText(`изменил(а) Срок: — → ${yesterdayRu}`)).toBeVisible();
 
+  // The date survives a reload, and cancelling an edit keeps the saved date.
+  await page.reload();
+  await expect(page.getByText('Просрочено', { exact: true })).toBeVisible();
+  await expect(page.getByText(`изменил(а) Срок: — → ${yesterdayRu}`)).toBeVisible();
+  await page.getByRole('button', { name: 'Изменить задачу' }).click();
+  await page.getByLabel('Срок', { exact: true }).fill('');
+  await page.getByRole('button', { name: 'Отмена' }).click();
+  await expect(page.getByText('Просрочено', { exact: true })).toBeVisible();
+
   // The overdue filter on the project list shows the issue while it is open.
   await page.getByRole('link', { name: 'К проекту' }).click();
   await page.getByLabel('Только просроченные').check();
