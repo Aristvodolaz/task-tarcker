@@ -39,9 +39,10 @@ test('issue card: edit title, description and priority, history, validation, can
   await page.getByLabel('Название задачи').fill('Исходная задача');
   await page.getByRole('button', { name: 'Добавить задачу' }).click();
   await page.getByRole('link', { name: 'Исходная задача' }).click();
+  await expect(page).toHaveURL(/\/issues\/CARD-1$/);
   await expect(page.getByRole('heading', { name: 'Исходная задача' })).toBeVisible();
-  // Key-number reference, e.g. CARD-1, comes from the project key.
-  await expect(page.getByText('CARD-1', { exact: true })).toBeVisible();
+  // Key-number is a link to the same addressable URL.
+  await expect(page.getByRole('link', { name: 'CARD-1' })).toBeVisible();
   await expect(page.getByText('Описания нет.')).toBeVisible();
 
   // Edit title, description and priority, then save.
@@ -55,6 +56,17 @@ test('issue card: edit title, description and priority, history, validation, can
   // Exact match: the history line also contains the description text, so a loose match is ambiguous.
   await expect(page.getByText('Текст описания вторая строка', { exact: true })).toBeVisible();
   await expect(page.getByText('Срочный', { exact: true }).first()).toBeVisible();
+
+  // List cache refreshes: Back shows the new title without a stale flash of the old one.
+  await page.getByRole('link', { name: 'К проекту' }).click();
+  await expect(page.getByRole('link', { name: 'Обновлённая задача' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Исходная задача' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'CARD-1' }).click();
+  await expect(page).toHaveURL(/\/issues\/CARD-1$/);
+
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.getByRole('button', { name: 'Скопировать ссылку' }).click();
+  await expect(page.getByRole('status')).toHaveText('Ссылка скопирована');
 
   // Changes persist after reload and are recorded in history.
   await page.reload();
@@ -74,6 +86,21 @@ test('issue card: edit title, description and priority, history, validation, can
   await page.getByRole('button', { name: 'Отмена' }).click();
   await expect(page.getByRole('heading', { name: 'Обновлённая задача' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Не сохранять' })).toHaveCount(0);
+
+  // Cancel is disabled while the PATCH is in flight; the in-flight save is not aborted.
+  await page.route('**/api/issues/**', async (route) => {
+    if (route.request().method() === 'PATCH') {
+      await new Promise((r) => setTimeout(r, 1500));
+    }
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Изменить задачу' }).click();
+  await page.getByLabel('Название задачи').fill('Медленное сохранение');
+  await page.getByRole('button', { name: 'Сохранить' }).click();
+  await expect(page.getByRole('button', { name: 'Отмена' })).toBeDisabled();
+  await expect(page.getByRole('heading', { name: 'Медленное сохранение' })).toBeVisible();
+  await page.unroute('**/api/issues/**');
+
   await expectNoHorizontalScroll(page);
 
   expect(problems, problems.join('\n')).toEqual([]);

@@ -2,12 +2,12 @@
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AuthFrame } from '@/components/auth-frame';
 import { Button, Field, Input } from '@/components/ui';
-import { api, ApiError } from '@/lib/api';
+import { api, ApiError, EXPIRED_KEY } from '@/lib/api';
 import { useSession } from '@/lib/session-store';
 
 const loginSchema = z.object({
@@ -36,6 +36,17 @@ export default function LoginPage() {
   const [serverError, setServerError] = useState<string | null>(null);
   const router = useRouter();
   const setSession = useSession((s) => s.setSession);
+
+  useEffect(() => {
+    try {
+      if (sessionStorage.getItem(EXPIRED_KEY)) {
+        sessionStorage.removeItem(EXPIRED_KEY);
+        setServerError('Сессия истекла. Войдите снова.');
+      }
+    } catch {
+      /* storage blocked: no notice */
+    }
+  }, []);
 
   const loginForm = useForm({
     resolver: zodResolver(loginSchema),

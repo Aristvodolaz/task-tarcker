@@ -1,18 +1,17 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createColumnHelper,
   flexRender,
   getCoreRowModel,
-  getFilteredRowModel,
-  getSortedRowModel,
   useReactTable,
   type SortingState,
 } from '@tanstack/react-table';
 import Link from 'next/link';
-import { use, useMemo, useState } from 'react';
+import { usePathname, useSearchParams } from 'next/navigation';
+import { Suspense, use, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
@@ -23,13 +22,14 @@ import {
   Card,
   Field,
   Input,
+  LoadError,
   PriorityLabel,
   SearchIcon,
   Select,
   SortIcon,
 } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { formatDay, Issue, OVERDUE_REFRESH, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
+import { formatDay, Issue, IssuePage, issueHref, issueKey, OVERDUE_REFRESH, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
 interface Project {
@@ -49,7 +49,9 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
   const { id } = use(params);
   return (
     <AppShell>
-      <ProjectView projectId={id} />
+      <Suspense fallback={<p className="text-sm text-[var(--color-text-2)]">Загрузка…</p>}>
+        <ProjectView projectId={id} />
+      </Suspense>
     </AppShell>
   );
 }
@@ -57,27 +59,67 @@ export default function ProjectPage({ params }: { params: Promise<{ id: string }
 // Stable empty array: a fresh [] on every render makes TanStack Table see new data each time.
 const NO_ISSUES: Issue[] = [];
 
+const SORTS = ['number', 'title', 'priority', 'dueDate', 'status'] as const;
+type SortId = (typeof SORTS)[number];
+
+function filtersFrom(params: { get(name: string): string | null }) {
+  const statusParam = params.get('status');
+  const sortParam = params.get('sort');
+  return {
+    filter: (statusParam && STATUSES.includes(statusParam as Status) ? statusParam : 'ALL') as 'ALL' | Status,
+    sort: (SORTS.includes(sortParam as SortId) ? sortParam : 'number') as SortId,
+    dir: params.get('dir') === 'desc' ? 'desc' as const : 'asc' as const,
+    search: params.get('q') ?? '',
+    overdueOnly: params.get('overdue') === 'true',
+  };
+}
+
 function ProjectView({ projectId }: { projectId: string }) {
   const qc = useQueryClient();
-  const [filter, setFilter] = useState<'ALL' | Status>('ALL');
-  const [sorting, setSorting] = useState<SortingState>([{ id: 'number', desc: false }]);
-  const [search, setSearch] = useState('');
-  const [overdueOnly, setOverdueOnly] = useState(false);
+  const params = useSearchParams();
+  const pathname = usePathname();
+  // Local state updates in the same event as the click. The URL is updated without a Next navigation,
+  // so a checkbox stays checked and a reload still restores the list.
+  const [filters, setFilters] = useState(() => filtersFrom(params));
+  const { filter, sort, dir, search, overdueOnly } = filters;
+  const sorting = useMemo<SortingState>(() => [{ id: sort, desc: dir === 'desc' }], [sort, dir]);
+
+  const writeParams = (patch: Partial<Record<'status' | 'sort' | 'dir' | 'q' | 'overdue', string>>) => {
+    setFilters((current) => {
+      const next = new URLSearchParams();
+      const status = patch.status !== undefined ? patch.status : current.filter === 'ALL' ? '' : current.filter;
+      const sortValue = patch.sort !== undefined ? patch.sort : current.sort === 'number' ? '' : current.sort;
+      const dirValue = patch.dir !== undefined ? patch.dir : current.dir === 'desc' ? 'desc' : '';
+      const q = patch.q !== undefined ? patch.q : current.search;
+      const overdue = patch.overdue !== undefined ? patch.overdue : current.overdueOnly ? 'true' : '';
+      if (status) next.set('status', status);
+      if (sortValue) next.set('sort', sortValue);
+      if (dirValue) next.set('dir', dirValue);
+      if (q) next.set('q', q);
+      if (overdue) next.set('overdue', overdue);
+      const qs = next.toString();
+      window.history.replaceState(null, '', qs ? `${pathname}?${qs}` : pathname);
+      return filtersFrom(next);
+    });
+  };
 
   const project = useQuery({
     queryKey: ['project', projectId],
     queryFn: () => api<Project>(`/projects/${projectId}`),
   });
 
-  const issues = useQuery({
-    queryKey: ['issues', projectId, filter, overdueOnly],
-    queryFn: () => {
-      const params = new URLSearchParams();
-      if (filter !== 'ALL') params.set('status', filter);
-      if (overdueOnly) params.set('overdue', 'true');
-      const qs = params.toString();
-      return api<Issue[]>(`/projects/${projectId}/issues${qs ? `?${qs}` : ''}`);
+  const issues = useInfiniteQuery({
+    queryKey: ['issues', projectId, filter, overdueOnly, search, sort, dir],
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => {
+      const query = new URLSearchParams({ projectId, sort, dir, limit: '50' });
+      if (filter !== 'ALL') query.set('status', filter);
+      if (overdueOnly) query.set('overdue', 'true');
+      if (search) query.set('q', search);
+      if (pageParam) query.set('cursor', pageParam);
+      return api<IssuePage>(`/issues?${query.toString()}`);
     },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
     ...OVERDUE_REFRESH,
   });
 
@@ -85,14 +127,14 @@ function ProjectView({ projectId }: { projectId: string }) {
   const key = project.data?.key ?? '';
 
   const setAssignee = useMutation({
-    mutationFn: ({ issueId, assigneeId }: { issueId: string; assigneeId: string | null }) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ assigneeId }) }),
+    mutationFn: ({ issueId, assigneeId, expectedVersion }: { issueId: string; assigneeId: string | null; expectedVersion: number }) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ assigneeId, expectedVersion }) }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
   });
 
   const setStatus = useMutation({
-    mutationFn: ({ issueId, status }: { issueId: string; status: Status }) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    mutationFn: ({ issueId, status, expectedVersion }: { issueId: string; status: Status; expectedVersion: number }) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ status, expectedVersion }) }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['issues', projectId] }),
   });
 
@@ -100,13 +142,20 @@ function ProjectView({ projectId }: { projectId: string }) {
     () => [
       col.accessor('number', {
         header: 'Ключ',
-        cell: (c) => <span className="font-mono text-xs text-[var(--color-text-3)]">{key}-{c.getValue()}</span>,
+        cell: (c) => {
+          const href = key ? issueHref(key, c.getValue()) : `/issues/${c.row.original.id}`;
+          return (
+            <Link href={href} className="font-mono text-xs text-[var(--color-text-3)] hover:text-[var(--color-accent)] hover:underline">
+              {key ? issueKey(key, c.getValue()) : `#${c.getValue()}`}
+            </Link>
+          );
+        },
       }),
       col.accessor('title', {
         header: 'Название задачи',
         cell: (c) => (
           <Link
-            href={`/issues/${c.row.original.id}`}
+            href={key ? issueHref(key, c.row.original.number) : `/issues/${c.row.original.id}`}
             className="font-medium text-[var(--color-text)] hover:text-[var(--color-accent)] hover:underline"
           >
             {c.getValue()}
@@ -131,7 +180,13 @@ function ProjectView({ projectId }: { projectId: string }) {
             aria-label={`Исполнитель задачи ${c.row.original.title}`}
             className="w-40"
             value={c.getValue() ?? ''}
-            onChange={(e) => setAssignee.mutate({ issueId: c.row.original.id, assigneeId: e.target.value || null })}
+            onChange={(e) =>
+              setAssignee.mutate({
+                issueId: c.row.original.id,
+                assigneeId: e.target.value || null,
+                expectedVersion: c.row.original.version,
+              })
+            }
           >
             <option value="">Не назначен</option>
             {members.data?.map((m) => (
@@ -149,7 +204,13 @@ function ProjectView({ projectId }: { projectId: string }) {
             aria-label={`Статус задачи ${c.row.original.title}`}
             className="w-36"
             value={c.getValue()}
-            onChange={(e) => setStatus.mutate({ issueId: c.row.original.id, status: e.target.value as Status })}
+            onChange={(e) =>
+              setStatus.mutate({
+                issueId: c.row.original.id,
+                status: e.target.value as Status,
+                expectedVersion: c.row.original.version,
+              })
+            }
           >
             {STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -163,15 +224,27 @@ function ProjectView({ projectId }: { projectId: string }) {
     [key, members.data],
   );
 
+  const flat = useMemo(() => issues.data?.pages.flatMap((page) => page.items) ?? NO_ISSUES, [issues.data]);
+
   const table = useReactTable({
-    data: issues.data ?? NO_ISSUES,
+    data: flat,
     columns,
-    state: { sorting, globalFilter: search },
-    onSortingChange: setSorting,
-    onGlobalFilterChange: setSearch,
+    state: { sorting },
+    onSortingChange: (updater) => {
+      const next = typeof updater === 'function' ? updater(sorting) : updater;
+      const column = next[0];
+      if (!column || !SORTS.includes(column.id as SortId)) {
+        writeParams({ sort: '', dir: '' });
+        return;
+      }
+      writeParams({
+        sort: column.id === 'number' && !column.desc ? '' : column.id,
+        dir: column.desc ? 'desc' : '',
+      });
+    },
+    manualSorting: true,
+    manualFiltering: true,
     getCoreRowModel: getCoreRowModel(),
-    getSortedRowModel: getSortedRowModel(),
-    getFilteredRowModel: getFilteredRowModel(),
   });
 
   const form = useForm({
@@ -204,8 +277,8 @@ function ProjectView({ projectId }: { projectId: string }) {
   const rows = table.getRowModel().rows;
   // "Нет задач" только без фильтров: при фильтре пустой результат — это «не найдено», а не пустой проект.
   const filtering = filter !== 'ALL' || overdueOnly || search !== '';
-  const emptyProject = issues.data !== undefined && issues.data.length === 0 && !filtering;
-  const noMatches = issues.data !== undefined && !emptyProject && rows.length === 0;
+  const emptyProject = issues.isSuccess && flat.length === 0 && !filtering;
+  const noMatches = issues.isSuccess && flat.length === 0 && filtering;
 
   return (
     <div className="flex flex-col gap-6">
@@ -271,9 +344,11 @@ function ProjectView({ projectId }: { projectId: string }) {
           </Button>
         </form>
         {createIssue.isError ? (
-          <p role="alert" className="mt-3 text-sm text-[var(--color-danger)]">
-            {createIssue.error instanceof ApiError ? createIssue.error.message : 'Не удалось создать задачу'}
-          </p>
+          <LoadError
+            className="mt-3"
+            message={createIssue.error instanceof ApiError ? createIssue.error.message : 'Не удалось создать задачу'}
+            onRetry={() => void form.handleSubmit((v) => createIssue.mutate(v))()}
+          />
         ) : null}
       </Card>
 
@@ -285,16 +360,19 @@ function ProjectView({ projectId }: { projectId: string }) {
               <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-3)]" />
               <Input
                 type="search"
-                placeholder="Поиск по названию"
+                placeholder="Ключ, название или описание"
                 className="pl-9"
                 value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                onChange={(e) => writeParams({ q: e.target.value })}
               />
             </span>
           </label>
         </div>
         <Field label="Статус" className="w-44">
-          <Select value={filter} onChange={(e) => setFilter(e.target.value as 'ALL' | Status)}>
+          <Select
+            value={filter}
+            onChange={(e) => writeParams({ status: e.target.value === 'ALL' ? '' : e.target.value })}
+          >
             <option value="ALL">Все статусы</option>
             {STATUSES.map((s) => (
               <option key={s} value={s}>
@@ -308,7 +386,7 @@ function ProjectView({ projectId }: { projectId: string }) {
             type="checkbox"
             className="h-4 w-4 accent-[var(--color-accent)]"
             checked={overdueOnly}
-            onChange={(e) => setOverdueOnly(e.target.checked)}
+            onChange={(e) => writeParams({ overdue: e.target.checked ? 'true' : '' })}
           />
           Только просроченные
         </label>
@@ -316,6 +394,9 @@ function ProjectView({ projectId }: { projectId: string }) {
 
       <Card className="overflow-hidden p-0">
         {issues.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Загрузка задач…</p> : null}
+        {issues.isError ? (
+          <LoadError className="p-5" message="Не удалось загрузить задачи" onRetry={() => void issues.refetch()} />
+        ) : null}
         {emptyProject ? (
           <p className="p-5 text-sm text-[var(--color-text-2)]">В этом представлении задач пока нет. Добавьте задачу выше.</p>
         ) : null}
@@ -369,10 +450,26 @@ function ProjectView({ projectId }: { projectId: string }) {
             </table>
           </div>
         ) : null}
-        {setStatus.isError ? (
-          <p role="alert" className="border-t border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-danger)]">
-            Не удалось изменить статус
-          </p>
+        {issues.hasNextPage ? (
+          <div className="border-t border-[var(--color-border)] px-5 py-3">
+            <Button type="button" variant="secondary" disabled={issues.isFetchingNextPage} onClick={() => void issues.fetchNextPage()}>
+              Показать ещё
+            </Button>
+          </div>
+        ) : null}
+        {setStatus.isError && setStatus.variables ? (
+          <LoadError
+            className="border-t border-[var(--color-border)] px-5 py-3"
+            message="Не удалось изменить статус"
+            onRetry={() => setStatus.mutate(setStatus.variables!)}
+          />
+        ) : null}
+        {setAssignee.isError && setAssignee.variables ? (
+          <LoadError
+            className="border-t border-[var(--color-border)] px-5 py-3"
+            message="Не удалось назначить исполнителя"
+            onRetry={() => setAssignee.mutate(setAssignee.variables!)}
+          />
         ) : null}
       </Card>
     </div>

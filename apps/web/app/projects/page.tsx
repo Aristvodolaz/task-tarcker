@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
-import { Badge, Button, Card, ChevronRightIcon, Field, Input, PageHeader } from '@/components/ui';
+import { Badge, Button, Card, ChevronRightIcon, Field, Input, LoadError, PageHeader } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useMyRole } from '@/lib/members';
 
@@ -60,9 +60,11 @@ function ProjectsView() {
       <Card className="p-0">
         {projects.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Загрузка проектов…</p> : null}
         {projects.isError ? (
-          <p role="alert" className="p-5 text-sm text-[var(--color-danger)]">
-            {projects.error instanceof ApiError ? projects.error.message : 'Не удалось загрузить проекты'}
-          </p>
+          <LoadError
+            className="p-5"
+            message={projects.error instanceof ApiError ? projects.error.message : 'Не удалось загрузить проекты'}
+            onRetry={() => void projects.refetch()}
+          />
         ) : null}
         {projects.data && projects.data.length === 0 ? (
           <p className="p-5 text-sm text-[var(--color-text-2)]">

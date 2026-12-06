@@ -45,7 +45,7 @@ async function makeIssue(token: string) {
     .set(auth(token))
     .send({ title: 'Задача' })
     .expect(201);
-  return { projectId: project.body.id as string, issue: issue.body as { id: string } };
+  return { projectId: project.body.id as string, issue: issue.body as { id: string; version: number } };
 }
 
 beforeAll(async () => {
@@ -154,7 +154,7 @@ describe('удаление участника', () => {
     await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ assigneeId: member.user.id })
+      .send({ assigneeId: member.user.id, expectedVersion: issue.version })
       .expect(200);
 
     await http()
@@ -190,25 +190,25 @@ describe('журнал активности', () => {
     const owner = await registerWorkspace('Журнал', 'owner@act.test');
     const { issue } = await makeIssue(owner.accessToken);
 
-    await http()
+    const changed = await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ status: 'DONE' })
+      .send({ status: 'DONE', expectedVersion: issue.version })
       .expect(200);
     // Тот же статус повторно: изменения нет, записи быть не должно.
     await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ status: 'DONE' })
+      .send({ status: 'DONE', expectedVersion: changed.body.version })
       .expect(200);
 
     const res = await http()
       .get(`/api/issues/${issue.id}/activity`)
       .set(auth(owner.accessToken))
       .expect(200);
-    expect(res.body.map((a: { kind: string }) => a.kind)).toEqual(['CREATED', 'UPDATED']);
-    expect(res.body[1].changes).toEqual({ status: { from: 'TODO', to: 'DONE' } });
-    expect(res.body[1].actor.name).toBe('Владелец');
+    expect(res.body.items.map((a: { kind: string }) => a.kind)).toEqual(['CREATED', 'UPDATED']);
+    expect(res.body.items[1].changes).toEqual({ status: { from: 'TODO', to: 'DONE' } });
+    expect(res.body.items[1].actor.name).toBe('Владелец');
   });
 
   it('не отдаёт журнал чужого тенанта', async () => {
@@ -238,8 +238,8 @@ describe('комментарии', () => {
       .get(`/api/issues/${issue.id}/comments`)
       .set(auth(owner.accessToken))
       .expect(200);
-    expect(res.body.map((c: { body: string }) => c.body)).toEqual(['Первый', 'Второй']);
-    expect(res.body[0].author.name).toBe('Владелец');
+    expect(res.body.items.map((c: { body: string }) => c.body)).toEqual(['Первый', 'Второй']);
+    expect(res.body.items[0].author.name).toBe('Владелец');
   });
 
   it('отклоняет пустой комментарий', async () => {
@@ -273,7 +273,7 @@ describe('редактирование карточки', () => {
     await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ title: 'Новое название', description: 'Подробности\nвторая строка', priority: 'URGENT' })
+      .send({ title: 'Новое название', description: 'Подробности\nвторая строка', priority: 'URGENT', expectedVersion: issue.version })
       .expect(200);
 
     const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
@@ -287,7 +287,7 @@ describe('редактирование карточки', () => {
       .get(`/api/issues/${issue.id}/activity`)
       .set(auth(owner.accessToken))
       .expect(200);
-    expect(activity.body[1].changes).toEqual({
+    expect(activity.body.items[1].changes).toEqual({
       title: { from: 'Задача', to: 'Новое название' },
       description: { from: '', to: 'Подробности\nвторая строка' },
       priority: { from: 'MEDIUM', to: 'URGENT' },
@@ -301,7 +301,7 @@ describe('редактирование карточки', () => {
     await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ title: '   ' })
+      .send({ title: '   ', expectedVersion: issue.version })
       .expect(400);
 
     const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
@@ -365,7 +365,7 @@ describe('срок задачи', () => {
     const bad = await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ dueDate: '2026-13-01' })
+      .send({ dueDate: '2026-13-01', expectedVersion: issue.version })
       .expect(400);
     // Web translates this key at its boundary (ADR-0010); the API keeps English.
     expect(JSON.stringify(bad.body)).toContain('Invalid date');
@@ -377,20 +377,20 @@ describe('срок задачи', () => {
     const owner = await registerWorkspace('Срок Б', 'owner@due-b.test');
     const { issue } = await makeIssue(owner.accessToken);
 
-    await http()
+    const set = await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ dueDate: '2030-03-15' })
+      .send({ dueDate: '2030-03-15', expectedVersion: issue.version })
       .expect(200);
     await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ dueDate: '2030-02-30' })
+      .send({ dueDate: '2030-02-30', expectedVersion: set.body.version })
       .expect(400);
     await http()
       .patch(`/api/issues/${issue.id}`)
       .set(auth(owner.accessToken))
-      .send({ dueDate: null })
+      .send({ dueDate: null, expectedVersion: set.body.version })
       .expect(200);
 
     const got = await http().get(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).expect(200);
@@ -400,9 +400,49 @@ describe('срок задачи', () => {
       .get(`/api/issues/${issue.id}/activity`)
       .set(auth(owner.accessToken))
       .expect(200);
-    expect(activity.body.slice(1).map((a: { changes: object }) => a.changes)).toEqual([
+    expect(activity.body.items.slice(1).map((a: { changes: object }) => a.changes)).toEqual([
       { dueDate: { from: null, to: '2030-03-15' } },
       { dueDate: { from: '2030-03-15', to: null } },
     ]);
+  });
+});
+
+describe('версия задачи', () => {
+  it('из двух одновременных правок одной версии проходит ровно одна', async () => {
+    const owner = await registerWorkspace('Версия', 'owner@version.test');
+    const { issue } = await makeIssue(owner.accessToken);
+    expect(issue.version).toBe(1);
+
+    const [first, second] = await Promise.all([
+      http().patch(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).send({ title: 'Первая', expectedVersion: 1 }),
+      http().patch(`/api/issues/${issue.id}`).set(auth(owner.accessToken)).send({ title: 'Вторая', expectedVersion: 1 }),
+    ]);
+    const codes = [first.status, second.status].sort();
+    expect(codes).toEqual([200, 409]);
+    const winner = first.status === 200 ? first : second;
+    const loser = first.status === 409 ? first : second;
+    expect(loser.body.message).toBe('Issue was updated by someone else');
+    expect(loser.body.issue).toMatchObject({ id: issue.id, title: winner.body.title, version: 2 });
+    expect(loser.body.issue.tenantId).toBeUndefined();
+
+    const activity = await http().get(`/api/issues/${issue.id}/activity`).set(auth(owner.accessToken)).expect(200);
+    const updates = activity.body.items.filter((a: { kind: string }) => a.kind === 'UPDATED');
+    expect(updates).toHaveLength(1);
+    expect(updates[0].changes.title.to).toBe(winner.body.title);
+
+    const repeat = await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ title: winner.body.title, expectedVersion: 2 })
+      .expect(200);
+    expect(repeat.body.version).toBe(2);
+    const after = await http().get(`/api/issues/${issue.id}/activity`).set(auth(owner.accessToken)).expect(200);
+    expect(after.body.items.filter((a: { kind: string }) => a.kind === 'UPDATED')).toHaveLength(1);
+
+    await http()
+      .patch(`/api/issues/${issue.id}`)
+      .set(auth(owner.accessToken))
+      .send({ title: 'Устарело', expectedVersion: 1 })
+      .expect(409);
   });
 });

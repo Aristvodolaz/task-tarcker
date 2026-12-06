@@ -6,7 +6,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
-import { Avatar, Badge, Button, Card, Field, Input, PageHeader, Select } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Field, Input, LoadError, PageHeader, Select } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
 import { useMembers, useMyRole, type Member } from '@/lib/members';
 import { useSession } from '@/lib/session-store';
@@ -104,6 +104,9 @@ function MembersView() {
 
       <Card className="overflow-hidden p-0">
         {members.isPending ? <p className="p-5 text-sm text-[var(--color-text-2)]">Загрузка участников…</p> : null}
+        {members.isError ? (
+          <LoadError className="p-5" message="Не удалось загрузить участников" onRetry={() => void members.refetch()} />
+        ) : null}
         {actionError ? (
           <p role="alert" className="border-b border-[var(--color-border)] px-5 py-3 text-sm text-[var(--color-danger)]">
             {actionError}
@@ -212,6 +215,9 @@ function MembersView() {
           ) : null}
 
           <h3 className="mb-2 mt-6 text-sm font-semibold text-[var(--color-text)]">Ожидающие приглашения</h3>
+          {pending.isError ? (
+            <LoadError message="Не удалось загрузить приглашения" onRetry={() => void pending.refetch()} />
+          ) : null}
           {pending.data && pending.data.length === 0 ? (
             <p className="text-sm text-[var(--color-text-2)]">Нет приглашений.</p>
           ) : null}

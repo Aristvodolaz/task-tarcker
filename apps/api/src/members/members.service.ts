@@ -1,5 +1,5 @@
 import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { MembershipRole } from '@prisma/client';
+import { MembershipRole, Prisma } from '@prisma/client';
 import { AuthUser } from '../auth/auth-user';
 import { PrismaService } from '../prisma/prisma.service';
 
@@ -37,14 +37,21 @@ export class MembersService {
   // Removes access and clears the member's issue assignments in this workspace, in one transaction.
   async remove(actor: AuthUser, targetUserId: string): Promise<void> {
     await this.assertCanManage(actor, targetUserId);
-    await this.prisma.$transaction([
-      this.prisma.issue.updateMany({
+    await this.prisma.$transaction(async (tx) => {
+      const rows = await tx.$queryRaw<Array<{ role: MembershipRole }>>(
+        Prisma.sql`SELECT "role" FROM "Membership" WHERE "tenantId" = ${actor.tenantId}::uuid AND "userId" = ${targetUserId}::uuid FOR UPDATE`,
+      );
+      const role = rows[0]?.role;
+      if (!role) throw new NotFoundException('Member not found');
+      const allowed = actor.role === 'OWNER' ? role !== 'OWNER' : actor.role === 'ADMIN' && role === 'MEMBER';
+      if (!allowed) throw new ForbiddenException('Insufficient role to manage this member');
+      await tx.issue.updateMany({
         where: { tenantId: actor.tenantId, assigneeId: targetUserId },
         data: { assigneeId: null },
-      }),
-      this.prisma.membership.delete({
+      });
+      await tx.membership.delete({
         where: { tenantId_userId: { tenantId: actor.tenantId, userId: targetUserId } },
-      }),
-    ]);
+      });
+    });
   }
 }

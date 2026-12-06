@@ -13,9 +13,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { use, useState, type ReactNode } from 'react';
 import { AppShell } from '@/components/app-shell';
-import { ArrowLeftIcon, Badge, GripIcon, PriorityLabel, Select } from '@/components/ui';
+import { ArrowLeftIcon, Badge, GripIcon, LoadError, PriorityLabel, Select } from '@/components/ui';
 import { api, ApiError } from '@/lib/api';
-import { Issue, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
+import { Issue, issueHref, issueKey, Status, STATUSES, STATUS_LABEL } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
 
 interface Project {
@@ -60,8 +60,8 @@ function BoardView({ projectId }: { projectId: string }) {
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
 
   const move = useMutation({
-    mutationFn: ({ issueId, status }: { issueId: string; status: Status }) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
+    mutationFn: ({ issueId, status, expectedVersion }: { issueId: string; status: Status; expectedVersion: number }) =>
+      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify({ status, expectedVersion }) }),
     // Optimistic: the card moves at once; on failure the previous board is restored.
     onMutate: async ({ issueId, status }) => {
       await qc.cancelQueries({ queryKey: boardKey });
@@ -83,8 +83,10 @@ function BoardView({ projectId }: { projectId: string }) {
   function onDragEnd(event: DragEndEvent) {
     const issueId = String(event.active.id);
     const target = event.over?.id as Status | undefined;
-    const current = issues.data?.find((i) => i.id === issueId)?.status;
-    if (target && current && target !== current) move.mutate({ issueId, status: target });
+    const card = issues.data?.find((i) => i.id === issueId);
+    if (target && card && target !== card.status) {
+      move.mutate({ issueId, status: target, expectedVersion: card.version });
+    }
   }
 
   const byStatus = (s: Status) => (issues.data ?? []).filter((i) => i.status === s);
@@ -126,15 +128,15 @@ function BoardView({ projectId }: { projectId: string }) {
           {project.error instanceof ApiError && project.error.status === 404 ? 'Проект не найден' : 'Не удалось загрузить проект'}
         </p>
       ) : null}
-      {error ? (
-        <p role="alert" className="rounded-[var(--radius-md)] bg-[var(--color-danger-soft)] px-4 py-3 text-sm text-[var(--color-danger)]">
-          {error}
-        </p>
+      {error && move.variables ? (
+        <LoadError
+          className="rounded-[var(--radius-md)] bg-[var(--color-danger-soft)] px-4 py-3"
+          message={error}
+          onRetry={() => move.mutate(move.variables!)}
+        />
       ) : null}
       {issues.isError ? (
-        <p role="alert" className="text-[var(--color-danger)]">
-          Не удалось загрузить задачи
-        </p>
+        <LoadError message="Не удалось загрузить задачи" onRetry={() => void issues.refetch()} />
       ) : null}
 
       <DndContext sensors={sensors} onDragEnd={onDragEnd} accessibility={{
@@ -160,7 +162,7 @@ function BoardView({ projectId }: { projectId: string }) {
                   issue={i}
                   keyPrefix={project.data?.key ?? ''}
                   assignee={nameOf(i.assigneeId)}
-                  onStatus={(status) => move.mutate({ issueId: i.id, status })}
+                  onStatus={(status) => move.mutate({ issueId: i.id, status, expectedVersion: i.version })}
                 />
               ))}
             </Column>
@@ -223,9 +225,13 @@ function IssueCard({
       }`}
     >
       <div className="flex items-center justify-between gap-2">
-        <span className="font-mono text-xs text-[var(--color-text-3)]">
-          {keyPrefix}-{issue.number}
-        </span>
+        {keyPrefix ? (
+          <Link href={issueHref(keyPrefix, issue.number)} className="font-mono text-xs text-[var(--color-text-3)] hover:text-[var(--color-accent)] hover:underline">
+            {issueKey(keyPrefix, issue.number)}
+          </Link>
+        ) : (
+          <span className="font-mono text-xs text-[var(--color-text-3)]">#{issue.number}</span>
+        )}
         {/* Drag handle only: keeps the card a plain article with a link and a select inside. */}
         <button
           type="button"
@@ -239,7 +245,7 @@ function IssueCard({
         </button>
       </div>
       <Link
-        href={`/issues/${issue.id}`}
+        href={keyPrefix ? issueHref(keyPrefix, issue.number) : `/issues/${issue.id}`}
         className="font-medium leading-snug text-[var(--color-text)] hover:text-[var(--color-accent)] hover:underline"
       >
         {issue.title}

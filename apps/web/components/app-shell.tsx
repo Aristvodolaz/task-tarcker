@@ -58,6 +58,7 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Link>
             <nav aria-label="Основная навигация" className="flex items-center gap-1">
               {navLink('/projects', 'Проекты', pathname.startsWith('/projects'))}
+              {navLink('/issues', 'Мои задачи', pathname === '/issues')}
               {navLink('/members', 'Участники', pathname.startsWith('/members'))}
             </nav>
           </div>

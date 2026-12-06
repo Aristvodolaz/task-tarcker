@@ -57,6 +57,29 @@ export function Button({
   return <button className={`${BUTTON_BASE} ${BUTTON_VARIANT[variant]} ${className}`} {...props} />;
 }
 
+// Failed load or action: the message stays visible and the same action can be tried again.
+// Callers: issue, project, board, members and projects pages. No other retry control exists.
+export function LoadError({
+  message,
+  onRetry,
+  className = '',
+}: {
+  message: string;
+  onRetry: () => void;
+  className?: string;
+}) {
+  return (
+    <div className={`flex flex-wrap items-center gap-3 ${className}`}>
+      <p role="alert" className="text-sm text-[var(--color-danger)]">
+        {message}
+      </p>
+      <Button type="button" variant="secondary" className="h-8 px-3" onClick={onRetry}>
+        Повторить
+      </Button>
+    </div>
+  );
+}
+
 export function Field({
   label,
   error,

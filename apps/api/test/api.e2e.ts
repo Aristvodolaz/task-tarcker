@@ -133,7 +133,7 @@ describe('projects and issues', () => {
     await request(app.getHttpServer())
       .patch(`/api/issues/${issue.body.id}`)
       .set(auth(s.accessToken))
-      .send({ status: 'DONE' })
+      .send({ status: 'DONE', expectedVersion: issue.body.version })
       .expect(200);
     const done = await request(app.getHttpServer())
       .get(`/api/projects/${p.body.id}/issues?status=DONE`)
@@ -177,7 +177,27 @@ describe('tenant isolation', () => {
     await request(app.getHttpServer())
       .patch(`/api/issues/${issue.body.id}`)
       .set(auth(b.accessToken))
-      .send({ title: 'hijacked' })
+      .send({ title: 'hijacked', expectedVersion: 1 })
+      .expect(404);
+
+    const own = await request(app.getHttpServer())
+      .get('/api/issues/by-key/AAA-1')
+      .set(auth(a.accessToken))
+      .expect(200);
+    expect(own.body.id).toBe(issue.body.id);
+    expect(own.body.title).toBe('A secret');
+
+    await request(app.getHttpServer())
+      .get('/api/issues/by-key/AAA-1')
+      .set(auth(b.accessToken))
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/api/issues/by-key/AAA-99')
+      .set(auth(a.accessToken))
+      .expect(404);
+    await request(app.getHttpServer())
+      .get('/api/issues/by-key/not-a-key')
+      .set(auth(a.accessToken))
       .expect(404);
 
     const bList = await request(app.getHttpServer()).get('/api/projects').set(auth(b.accessToken));

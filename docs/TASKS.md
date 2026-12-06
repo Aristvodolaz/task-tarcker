@@ -32,7 +32,7 @@ Each slice ends with working, tested software. Dependencies are listed; acceptan
 ## Phase 3 — Views and UX
 - [ ] T3.1 Adopt Radix/shadcn primitives; keyboard navigation; a11y audit (axe) — *deps: ADR-0006 revision*
 - [x] T3.2 Kanban board with dnd-kit; optimistic status moves with rollback — *deps: T1.6*. Сделано: доска, оптимистичный перенос, откат в коде; откат не покрыт автотестом (ADR-0009).
-- [ ] T3.3 TanStack Table for issue list, virtualization for >500 rows — *deps: T1.6*. Частично: таблица, сортировка и локальный поиск сделаны; серверная пагинация и виртуализация не сделаны (ADR-0009).
+- [ ] T3.3 TanStack Table for issue list, virtualization for >500 rows — *deps: T1.6*. Таблица, серверные сортировка, поиск и курсор сделаны (ADR-0014). Виртуализация не сделана: её решают по замерам, не вместо страниц.
 - [ ] T3.4 Tiptap rich-text descriptions with sanitisation — *deps: T1.6*
 - [x] T3.5 Dark theme verified in browser — *deps: none*. Проверен фон body при смене темы (E2E); визуального ревью нет.
 
@@ -66,6 +66,6 @@ Each slice ends with working, tested software. Dependencies are listed; acceptan
 
 - [x] Редактирование plain-text карточки, описание и отображение ключа (`2f28a01`).
 - [x] Исправление прокрутки таблиц с клавиатуры (`2f28a01`); это не закрывает весь T3.1.
-- [ ] R1-01 целиком: нет перехода/ссылки по ключу.
+- [x] R1-01 целиком: переход и ссылка по ключу `/issues/KEY-N` (2026-12-03).
 - [ ] R1-03 целиком: есть модель/API/UI, но найдены дефекты валидации дат и сочетания фильтров; E2E требует завершения.
 - [x] Повторная сверка документов A04; детализация исполнения: [YOUTRACK_IMPLEMENTATION_PLAN.md](YOUTRACK_IMPLEMENTATION_PLAN.md).

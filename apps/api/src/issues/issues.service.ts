@@ -1,7 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import { IssueStatus, Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
-import { CreateIssueInput, UpdateIssueInput } from './issues.dto';
+import { PageQuery, SearchIssuesQuery, CreateIssueInput, UpdateIssueInput } from './issues.dto';
+import { pageActivity, pageComments, parseIssueKey, searchIssues } from './issue-search';
 import { dayOf, isOverdue, zonedToday } from './due-date';
 
 const issueSelect = {
@@ -14,9 +15,17 @@ const issueSelect = {
   assigneeId: true,
   dueDate: true,
   creatorId: true,
+  version: true,
   projectId: true,
   createdAt: true,
   updatedAt: true,
+} as const;
+
+const commentSelect = {
+  id: true,
+  body: true,
+  createdAt: true,
+  author: { select: { id: true, name: true } },
 } as const;
 
 type IssueRow = Prisma.IssueGetPayload<{ select: typeof issueSelect }>;
@@ -67,17 +76,16 @@ export class IssuesService {
     await this.assertProject(tenantId, projectId);
     await this.assertAssignable(tenantId, input.assigneeId);
     return this.prisma.$transaction(async (tx) => {
-      const project = await tx.project.update({
-        where: { id: projectId },
-        data: { nextNumber: { increment: 1 } },
-        select: { nextNumber: true },
-      });
+      if (input.assigneeId && !(await lockMembership(tx, tenantId, input.assigneeId))) {
+        throw new BadRequestException('Assignee is not a member of this workspace');
+      }
+      const number = await takeIssueNumber(tx, tenantId, projectId);
       const issue = await tx.issue.create({
         data: {
           tenantId,
           projectId,
           creatorId,
-          number: project.nextNumber - 1,
+          number,
           title: input.title,
           description: input.description,
           status: input.status,
@@ -103,25 +111,61 @@ export class IssuesService {
     return present(issue, zonedToday(new Date()));
   }
 
+  // KEY-number unique per tenant via (tenantId, project.key) + (projectId, number). Same 404 for missing, malformed, and foreign keys.
+  async getByKey(tenantId: string, issueKey: string): Promise<IssueView> {
+    const parsed = parseIssueKey(issueKey);
+    if (!parsed) throw new NotFoundException('Issue not found');
+    const issue = await this.prisma.issue.findFirst({
+      where: {
+        tenantId,
+        number: parsed.number,
+        project: { tenantId, key: parsed.projectKey },
+      },
+      select: issueSelect,
+    });
+    if (!issue) throw new NotFoundException('Issue not found');
+    return present(issue, zonedToday(new Date()));
+  }
+
   // Records only fields whose value really changed; a no-op update writes no activity.
   // Сравнение идёт в представлении API (срок как YYYY-MM-DD), поэтому before и input совместимы.
   async update(tenantId: string, actorId: string, issueId: string, input: UpdateIssueInput) {
+    const { expectedVersion, ...fields } = input;
     const before = await this.get(tenantId, issueId);
-    await this.assertAssignable(tenantId, input.assigneeId);
+    if (before.version !== expectedVersion) throw this.conflict(before);
 
     const changes: Record<string, { from: unknown; to: unknown }> = {};
-    for (const key of Object.keys(input) as (keyof UpdateIssueInput)[]) {
-      if (input[key] !== undefined && input[key] !== before[key as keyof IssueView]) {
-        changes[key] = { from: before[key as keyof IssueView], to: input[key] };
+    for (const key of Object.keys(fields) as (keyof typeof fields)[]) {
+      if (fields[key] !== undefined && fields[key] !== before[key as keyof IssueView]) {
+        changes[key] = { from: before[key as keyof IssueView], to: fields[key] };
       }
     }
     if (Object.keys(changes).length === 0) return before;
 
-    const { dueDate, ...rest } = input;
-    const data = { ...rest, ...(dueDate !== undefined ? { dueDate: toDay(dueDate) } : {}) };
+    const { dueDate, ...rest } = fields;
+    const data = {
+      ...rest,
+      ...(dueDate !== undefined ? { dueDate: toDay(dueDate) } : {}),
+      version: { increment: 1 },
+    };
 
     return this.prisma.$transaction(async (tx) => {
-      const issue = await tx.issue.update({ where: { id: issueId }, data, select: issueSelect });
+      if (fields.assigneeId && !(await lockMembership(tx, tenantId, fields.assigneeId))) {
+        throw new BadRequestException('Assignee is not a member of this workspace');
+      }
+      const updated = await tx.issue.updateMany({
+        where: { id: issueId, tenantId, version: expectedVersion },
+        data,
+      });
+      if (updated.count !== 1) {
+        const fresh = await tx.issue.findFirst({ where: { id: issueId, tenantId }, select: issueSelect });
+        if (!fresh) throw new NotFoundException('Issue not found');
+        throw this.conflict(present(fresh, zonedToday(new Date())));
+      }
+      const issue = await tx.issue.findFirstOrThrow({
+        where: { id: issueId, tenantId },
+        select: issueSelect,
+      });
       await tx.activity.create({
         data: {
           tenantId,
@@ -135,13 +179,21 @@ export class IssuesService {
     });
   }
 
-  async listComments(tenantId: string, issueId: string) {
+  private conflict(issue: IssueView): ConflictException {
+    return new ConflictException({ message: 'Issue was updated by someone else', issue });
+  }
+
+  // One page of issues for the tenant. A project id from another tenant is 404, same as a missing project.
+  // Presets replace the user filter with the id from the token.
+  async search(tenantId: string, userId: string, query: SearchIssuesQuery) {
+    const applied = applyPreset(query, userId);
+    if (applied.projectId) await this.assertProject(tenantId, applied.projectId);
+    return searchIssues(this.prisma, tenantId, applied);
+  }
+
+  async listComments(tenantId: string, issueId: string, page: PageQuery) {
     await this.get(tenantId, issueId);
-    return this.prisma.comment.findMany({
-      where: { tenantId, issueId },
-      orderBy: { createdAt: 'asc' },
-      select: commentSelect,
-    });
+    return pageComments(this.prisma, tenantId, issueId, page);
   }
 
   async addComment(tenantId: string, authorId: string, issueId: string, body: string) {
@@ -152,13 +204,9 @@ export class IssuesService {
     });
   }
 
-  async listActivity(tenantId: string, issueId: string) {
+  async listActivity(tenantId: string, issueId: string, page: PageQuery) {
     await this.get(tenantId, issueId);
-    return this.prisma.activity.findMany({
-      where: { tenantId, issueId },
-      orderBy: { createdAt: 'asc' },
-      select: { id: true, kind: true, changes: true, createdAt: true, actor: { select: { name: true } } },
-    });
+    return pageActivity(this.prisma, tenantId, issueId, page);
   }
 
   private async assertProject(tenantId: string, projectId: string) {
@@ -170,9 +218,31 @@ export class IssuesService {
   }
 }
 
-const commentSelect = {
-  id: true,
-  body: true,
-  createdAt: true,
-  author: { select: { id: true, name: true } },
-} as const;
+function applyPreset(query: SearchIssuesQuery, userId: string): SearchIssuesQuery {
+  if (query.view === 'assigned') return { ...query, assigneeId: userId };
+  if (query.view === 'created') return { ...query, creatorId: userId };
+  if (query.view === 'unassigned') return { ...query, assigneeId: 'none' };
+  if (query.view === 'overdue') return { ...query, overdue: 'true' };
+  return query;
+}
+
+type Tx = Prisma.TransactionClient;
+
+// Locks the membership row so a removal cannot land between the check and the write.
+async function lockMembership(tx: Tx, tenantId: string, userId: string): Promise<boolean> {
+  const rows = await tx.$queryRaw<Array<{ userId: string }>>(
+    Prisma.sql`SELECT "userId" FROM "Membership" WHERE "tenantId" = ${tenantId}::uuid AND "userId" = ${userId}::uuid FOR UPDATE`,
+  );
+  return rows.length > 0;
+}
+
+// Increments the project counter only when the project belongs to this tenant, and returns the issued number.
+async function takeIssueNumber(tx: Tx, tenantId: string, projectId: string): Promise<number> {
+  const rows = await tx.$queryRaw<Array<{ nextNumber: number }>>(
+    Prisma.sql`UPDATE "Project" SET "nextNumber" = "nextNumber" + 1 WHERE "id" = ${projectId}::uuid AND "tenantId" = ${tenantId}::uuid RETURNING "nextNumber"`,
+  );
+  const next = rows[0]?.nextNumber;
+  if (next === undefined) throw new NotFoundException('Project not found');
+  return next - 1;
+}
+

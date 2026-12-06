@@ -53,12 +53,18 @@ test('list sorting and search, board status and drag, dark theme', async ({ page
   await titleSort.click();
   await expect(titleHeader).toHaveAttribute('aria-sort', 'descending');
   await expect(page.locator('tbody tr').first()).toContainText('Gamma task');
+  await page.reload();
+  await expect(titleHeader).toHaveAttribute('aria-sort', 'descending');
+  await expect(page.locator('tbody tr').first()).toContainText('Gamma task');
 
-  // Search filters rows by title and clears back to all rows.
+  // Search filters rows by title, survives reload, and clears back to all rows.
   const search = page.getByLabel('Поиск', { exact: true });
   await search.fill('Beta');
   await expect(page.locator('tbody tr')).toHaveCount(1);
   await expect(page.locator('tbody tr')).toContainText('Beta task');
+  await page.reload();
+  await expect(page.getByLabel('Поиск', { exact: true })).toHaveValue('Beta');
+  await expect(page.locator('tbody tr')).toHaveCount(1);
   await search.fill('');
   await expect(page.locator('tbody tr')).toHaveCount(3);
 

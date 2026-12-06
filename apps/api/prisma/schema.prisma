@@ -41,6 +41,8 @@ model Tenant {
   invitations Invitation[]
   comments    Comment[]
   activities  Activity[]
+  savedViews  SavedView[]
+  savedViewFavorites SavedViewFavorite[]
 }
 
 // Only the SHA-256 of the invite token is stored; the raw token is shown once to the inviter.
@@ -74,6 +76,8 @@ model User {
   invitationsSent Invitation[] @relation("InvitationCreator")
   comments        Comment[]    @relation("CommentAuthor")
   activities      Activity[]   @relation("ActivityActor")
+  savedViews      SavedView[]  @relation("SavedViewOwner")
+  savedViewFavorites SavedViewFavorite[]
 }
 
 model Membership {
@@ -117,6 +121,8 @@ model Issue {
   assigneeId  String?       @db.Uuid
   dueDate     DateTime?     @db.Date
   creatorId   String        @db.Uuid
+  // Optimistic lock. Clients send the version they read; a stale write is rejected (ADR-0013).
+  version     Int           @default(1)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
@@ -130,6 +136,7 @@ model Issue {
 
   @@unique([projectId, number])
   @@index([tenantId, projectId, status])
+  // GIN index Issue_search_fts is created in SQL (ADR-0014): to_tsvector('russian', title || ' ' || description).
 }
 
 model Comment {
@@ -167,4 +174,46 @@ model Activity {
   actor  User   @relation("ActivityActor", fields: [actorId], references: [id])
 
   @@index([tenantId, issueId, createdAt])
+}
+
+enum SavedViewVisibility {
+  PERSONAL
+  SHARED
+}
+
+// A stored issue query. filterVersion is the shape of `filter`, not a row lock.
+// Access is checked again every time the view is opened (ADR-0015).
+model SavedView {
+  id            String              @id @default(uuid()) @db.Uuid
+  tenantId      String              @db.Uuid
+  ownerId       String              @db.Uuid
+  name          String
+  visibility    SavedViewVisibility @default(PERSONAL)
+  filterVersion Int                 @default(1)
+  filter        Json
+  sort          String              @default("number")
+  dir           String              @default("asc")
+  columns       Json
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  tenant    Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  owner     User                @relation("SavedViewOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  favorites SavedViewFavorite[]
+
+  @@index([tenantId, ownerId])
+  @@index([tenantId, visibility])
+}
+
+model SavedViewFavorite {
+  tenantId  String   @db.Uuid
+  userId    String   @db.Uuid
+  viewId    String   @db.Uuid
+  createdAt DateTime @default(now())
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  view   SavedView @relation(fields: [viewId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, userId, viewId])
 }

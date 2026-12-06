@@ -1,6 +1,7 @@
 import { useSession } from './session-store';
 
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3001/api';
+export const EXPIRED_KEY = 'komus-session-expired';
 
 export class ApiError extends Error {
   constructor(
@@ -19,7 +20,11 @@ const ERROR_MESSAGES: Record<string, string> = {
   'Insufficient role for this action': 'Недостаточно прав для этого действия',
   'Assignee is not a member of this workspace': 'Исполнитель не состоит в этом рабочем пространстве',
   'Issue not found': 'Задача не найдена',
+  'Issue was updated by someone else': 'Задачу уже изменили. Обновите данные и повторите.',
   'Project not found': 'Проект не найден',
+  'View not found': 'Вид не найден',
+  'Only the owner can change this view': 'Изменить вид может только его автор',
+  'Unsupported view': 'Этот вид сохранён в неподдерживаемой версии',
   'Member not found': 'Участник не найден',
   'You cannot change your own membership': 'Нельзя изменить собственное участие в пространстве',
   'Insufficient role to manage this member': 'Недостаточно прав для управления этим участником',
@@ -92,7 +97,11 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   });
   const body = res.status === 204 ? null : await res.json().catch(() => null);
   if (!res.ok) {
-    if (res.status === 401 && token) useSession.getState().clear();
+    if (res.status === 401 && token) {
+      useSession.getState().clear();
+      // Read once by the login page to explain why the user was sent there.
+      try { sessionStorage.setItem(EXPIRED_KEY, '1'); } catch { /* storage blocked: redirect still happens */ }
+    }
     throw new ApiError(res.status, messageFrom(body, res.status));
   }
   return body as T;

@@ -62,5 +62,9 @@ test('every screen has no serious or critical accessibility violations', async (
   await expect(page.getByRole('heading', { name: 'Участники' })).toBeVisible();
   await audit(page, 'members');
 
+  await page.getByRole('link', { name: 'Мои задачи' }).click();
+  await expect(page.getByRole('heading', { name: 'Мои задачи' })).toBeVisible();
+  await audit(page, 'my issues');
+
   expect(problems, problems.join('\n')).toEqual([]);
 });

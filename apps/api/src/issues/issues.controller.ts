@@ -17,6 +17,8 @@ import {
   createCommentSchema,
   createIssueSchema,
   listIssuesQuerySchema,
+  pageQuerySchema,
+  searchIssuesQuerySchema,
   updateIssueSchema,
 } from './issues.dto';
 import { IssuesService } from './issues.service';
@@ -50,6 +52,18 @@ export class IssuesController {
     );
   }
 
+  // Collection route. issues/:id stays a single issue; by-key stays a key lookup.
+  @Get('issues')
+  search(@CurrentUser() user: AuthUser, @Query() query: unknown) {
+    return this.issues.search(user.tenantId, user.userId, parseBody(searchIssuesQuerySchema, query));
+  }
+
+  // Declared before issues/:id so "by-key" is not parsed as a UUID.
+  @Get('issues/by-key/:key')
+  getByKey(@CurrentUser() user: AuthUser, @Param('key') key: string) {
+    return this.issues.getByKey(user.tenantId, key);
+  }
+
   @Get('issues/:id')
   get(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
     return this.issues.get(user.tenantId, id);
@@ -65,8 +79,12 @@ export class IssuesController {
   }
 
   @Get('issues/:id/comments')
-  listComments(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.issues.listComments(user.tenantId, id);
+  listComments(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: unknown,
+  ) {
+    return this.issues.listComments(user.tenantId, id, parseBody(pageQuerySchema, query));
   }
 
   @Post('issues/:id/comments')
@@ -80,7 +98,11 @@ export class IssuesController {
   }
 
   @Get('issues/:id/activity')
-  listActivity(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
-    return this.issues.listActivity(user.tenantId, id);
+  listActivity(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: unknown,
+  ) {
+    return this.issues.listActivity(user.tenantId, id, parseBody(pageQuerySchema, query));
   }
 }

@@ -1,9 +1,9 @@
 'use client';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
-import { use, useState } from 'react';
+import { use, useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { AppShell } from '@/components/app-shell';
@@ -15,6 +15,7 @@ import {
   Card,
   Field,
   Input,
+  LoadError,
   PriorityLabel,
   Select,
   Textarea,
@@ -28,6 +29,10 @@ import {
   Status,
   STATUS_LABEL,
   formatDay,
+  invalidateIssueViews,
+  issueApiPath,
+  issueHref,
+  issueKey,
   OVERDUE_REFRESH,
 } from '@/lib/issues';
 import { useMembers } from '@/lib/members';
@@ -63,6 +68,14 @@ interface Activity {
 
 const commentSchema = z.object({ body: z.string().trim().min(1, 'Комментарий не может быть пустым').max(5000, 'Не более 5000 символов') });
 
+interface TimePage<T> {
+  items: T[];
+  nextCursor: string | null;
+}
+
+const NO_COMMENTS: Comment[] = [];
+const NO_ACTIVITY: Activity[] = [];
+
 const editSchema = z.object({
   title: z.string().trim().min(1, 'Название не может быть пустым').max(200, 'Не более 200 символов'),
   description: z.string().max(20000, 'Не более 20000 символов'),
@@ -76,29 +89,51 @@ export default function IssuePage({ params }: { params: Promise<{ id: string }> 
   const { id } = use(params);
   return (
     <AppShell>
-      <IssueView issueId={id} />
+      <IssueView issueRef={id} />
     </AppShell>
   );
 }
 
-function IssueView({ issueId }: { issueId: string }) {
+function IssueView({ issueRef }: { issueRef: string }) {
   const qc = useQueryClient();
   const members = useMembers();
   const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const issue = useQuery({
-    queryKey: ['issue', issueId],
-    queryFn: () => api<Issue>(`/issues/${issueId}`),
+    queryKey: ['issue', issueRef.toUpperCase()],
+    queryFn: () => api<Issue>(issueApiPath(issueRef)),
     ...OVERDUE_REFRESH,
   });
-  const comments = useQuery({
+  const issueId = issue.data?.id;
+  const comments = useInfiniteQuery({
     queryKey: ['comments', issueId],
-    queryFn: () => api<Comment[]>(`/issues/${issueId}/comments`),
+    enabled: Boolean(issueId),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => {
+      const qs = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : '';
+      return api<TimePage<Comment>>(`/issues/${issueId}/comments${qs}`);
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
-  const activity = useQuery({
+  const activity = useInfiniteQuery({
     queryKey: ['activity', issueId],
-    queryFn: () => api<Activity[]>(`/issues/${issueId}/activity`),
+    enabled: Boolean(issueId),
+    initialPageParam: '',
+    queryFn: ({ pageParam }) => {
+      const qs = pageParam ? `?cursor=${encodeURIComponent(pageParam)}` : '';
+      return api<TimePage<Activity>>(`/issues/${issueId}/activity${qs}`);
+    },
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   });
+  const commentItems = useMemo(
+    () => comments.data?.pages.flatMap((page) => page.items) ?? NO_COMMENTS,
+    [comments.data],
+  );
+  const activityItems = useMemo(
+    () => activity.data?.pages.flatMap((page) => page.items) ?? NO_ACTIVITY,
+    [activity.data],
+  );
 
   const form = useForm({ resolver: zodResolver(commentSchema), defaultValues: { body: '' } });
 
@@ -118,12 +153,11 @@ function IssueView({ issueId }: { issueId: string }) {
     mutationFn: ({ dueDate, ...rest }: EditValues) =>
       api<Issue>(`/issues/${issueId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ ...rest, dueDate: dueDate === '' ? null : dueDate }),
+        body: JSON.stringify({ ...rest, dueDate: dueDate === '' ? null : dueDate, expectedVersion: issue.data?.version }),
       }),
-    onSuccess: () => {
+    onSuccess: (updated) => {
       setEditing(false);
-      void qc.invalidateQueries({ queryKey: ['issue', issueId] });
-      void qc.invalidateQueries({ queryKey: ['activity', issueId] });
+      invalidateIssueViews(qc, updated);
     },
   });
 
@@ -146,11 +180,13 @@ function IssueView({ issueId }: { issueId: string }) {
 
   const update = useMutation({
     mutationFn: (patch: Partial<Pick<Issue, 'status' | 'assigneeId'>>) =>
-      api<Issue>(`/issues/${issueId}`, { method: 'PATCH', body: JSON.stringify(patch) }),
-    onSuccess: () => {
+      api<Issue>(`/issues/${issueId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...patch, expectedVersion: issue.data?.version }),
+      }),
+    onSuccess: (updated) => {
       setError(null);
-      void qc.invalidateQueries({ queryKey: ['issue', issueId] });
-      void qc.invalidateQueries({ queryKey: ['activity', issueId] });
+      invalidateIssueViews(qc, updated);
     },
     onError: (e) => setError(e instanceof ApiError ? e.message : 'Не удалось обновить задачу'),
   });
@@ -176,11 +212,10 @@ function IssueView({ issueId }: { issueId: string }) {
   };
 
   if (issue.isError) {
-    return (
-      <p role="alert" className="text-[var(--color-danger)]">
-        {issue.error instanceof ApiError && issue.error.status === 404 ? 'Задача не найдена' : 'Не удалось загрузить задачу'}
-      </p>
-    );
+    if (issue.error instanceof ApiError && issue.error.status === 404) {
+      return <p role="alert" className="text-[var(--color-danger)]">Задача не найдена</p>;
+    }
+    return <LoadError message="Не удалось загрузить задачу" onRetry={() => void issue.refetch()} />;
   }
 
   return (
@@ -197,9 +232,42 @@ function IssueView({ issueId }: { issueId: string }) {
 
       <div className="min-w-0">
         {issue.data ? (
-          <p className="font-mono text-xs text-[var(--color-text-3)]">
-            {project.data ? `${project.data.key}-${issue.data.number}` : `#${issue.data.number}`}
-          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            {project.data ? (
+              <Link
+                href={issueHref(project.data.key, issue.data.number)}
+                className="font-mono text-xs text-[var(--color-text-3)] hover:text-[var(--color-accent)] hover:underline"
+              >
+                {issueKey(project.data.key, issue.data.number)}
+              </Link>
+            ) : (
+              <p className="font-mono text-xs text-[var(--color-text-3)]">#{issue.data.number}</p>
+            )}
+            {project.data ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="h-8 px-2 text-xs"
+                onClick={() => {
+                  const p = project.data;
+                  const i = issue.data;
+                  if (!p || !i) return;
+                  const url = `${window.location.origin}${issueHref(p.key, i.number)}`;
+                  void navigator.clipboard.writeText(url).then(() => {
+                    setCopied(true);
+                    window.setTimeout(() => setCopied(false), 2000);
+                  });
+                }}
+              >
+                Скопировать ссылку
+              </Button>
+            ) : null}
+            {copied ? (
+              <span role="status" className="text-xs text-[var(--color-ok)]">
+                Ссылка скопирована
+              </span>
+            ) : null}
+          </div>
         ) : null}
         <h1 className="text-2xl font-semibold tracking-tight text-[var(--color-text)]">
           {issue.data ? issue.data.title : 'Загрузка…'}
@@ -242,12 +310,13 @@ function IssueView({ issueId }: { issueId: string }) {
                   <Input type="date" {...edit.register('dueDate')} />
                 </Field>
                 {save.isError ? (
-                  <p role="alert" className="text-sm text-[var(--color-danger)]">
-                    {save.error instanceof ApiError ? save.error.message : 'Не удалось сохранить задачу'}
-                  </p>
+                  <LoadError
+                    message={save.error instanceof ApiError ? save.error.message : 'Не удалось сохранить задачу'}
+                    onRetry={() => void edit.handleSubmit((v) => save.mutate(v))()}
+                  />
                 ) : null}
                 <div className="flex justify-end gap-2">
-                  <Button type="button" variant="secondary" onClick={cancelEditing}>
+                  <Button type="button" variant="secondary" onClick={cancelEditing} disabled={save.isPending}>
                     Отмена
                   </Button>
                   <Button type="submit" disabled={save.isPending}>
@@ -264,11 +333,15 @@ function IssueView({ issueId }: { issueId: string }) {
 
           <Card>
             <h2 className="text-base font-semibold text-[var(--color-text)]">Комментарии</h2>
-            {comments.data && comments.data.length === 0 ? (
+            {comments.isLoading ? <p className="mt-2 text-sm text-[var(--color-text-2)]">Загрузка комментариев…</p> : null}
+            {comments.isError ? (
+              <LoadError className="mt-2" message="Не удалось загрузить комментарии" onRetry={() => void comments.refetch()} />
+            ) : null}
+            {comments.isSuccess && commentItems.length === 0 ? (
               <p className="mt-2 text-sm text-[var(--color-text-2)]">Комментариев пока нет.</p>
             ) : null}
             <ul className="mt-4 flex flex-col gap-4">
-              {comments.data?.map((c) => (
+              {commentItems.map((c) => (
                 <li key={c.id} className="flex gap-3">
                   <Avatar name={c.author.name} />
                   <div className="min-w-0 flex-1">
@@ -283,6 +356,17 @@ function IssueView({ issueId }: { issueId: string }) {
                 </li>
               ))}
             </ul>
+            {comments.hasNextPage ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
+                disabled={comments.isFetchingNextPage}
+                onClick={() => void comments.fetchNextPage()}
+              >
+                Показать ещё
+              </Button>
+            ) : null}
             <form
               className="mt-5 flex flex-col gap-3 border-t border-[var(--color-border)] pt-5"
               onSubmit={form.handleSubmit((v) => addComment.mutate(v))}
@@ -291,6 +375,12 @@ function IssueView({ issueId }: { issueId: string }) {
               <Field label="Добавить комментарий" error={form.formState.errors.body?.message}>
                 <Textarea rows={3} {...form.register('body')} />
               </Field>
+              {addComment.isError ? (
+                <LoadError
+                  message={`${addComment.error instanceof ApiError ? addComment.error.message : 'Не удалось отправить комментарий'}. Текст сохранён.`}
+                  onRetry={() => void form.handleSubmit((v) => addComment.mutate(v))()}
+                />
+              ) : null}
               <div className="flex justify-end">
                 <Button type="submit" disabled={addComment.isPending}>
                   Отправить комментарий
@@ -301,11 +391,15 @@ function IssueView({ issueId }: { issueId: string }) {
 
           <Card>
             <h2 className="text-base font-semibold text-[var(--color-text)]">История изменений</h2>
-            {activity.data && activity.data.length === 0 ? (
+            {activity.isLoading ? <p className="mt-2 text-sm text-[var(--color-text-2)]">Загрузка истории…</p> : null}
+            {activity.isError ? (
+              <LoadError className="mt-2" message="Не удалось загрузить историю" onRetry={() => void activity.refetch()} />
+            ) : null}
+            {activity.isSuccess && activityItems.length === 0 ? (
               <p className="mt-2 text-sm text-[var(--color-text-2)]">Изменений пока нет.</p>
             ) : null}
             <ol className="mt-4 flex flex-col gap-4 border-l border-[var(--color-border)] pl-5 text-sm">
-              {activity.data?.map((a) => (
+              {activityItems.map((a) => (
                 <li key={a.id} className="relative">
                   <span
                     aria-hidden
@@ -329,6 +423,17 @@ function IssueView({ issueId }: { issueId: string }) {
                 </li>
               ))}
             </ol>
+            {activity.hasNextPage ? (
+              <Button
+                type="button"
+                variant="secondary"
+                className="mt-4"
+                disabled={activity.isFetchingNextPage}
+                onClick={() => void activity.fetchNextPage()}
+              >
+                Показать ещё
+              </Button>
+            ) : null}
           </Card>
         </div>
 
